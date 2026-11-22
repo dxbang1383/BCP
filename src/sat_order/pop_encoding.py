@@ -33,10 +33,10 @@ def build_pop_s_b_cnf(
         for i in range(1, k + 1):
             y[(v, i)] = vpool.id(f"y_{v}_{i}")
 
-        # (12a) Chặn trên: Màu của đỉnh v không được vượt quá k (y[v, k] phải bằng False)
+        # Chặn trên: Màu của đỉnh v không được vượt quá k (y[v, k] phải bằng False)
         cnf.append([-y[(v, k)]])
 
-        # (12b) Tính bắc cầu: Nếu màu > i+1 thì chắc chắn phải > i (y[v, i+1] => y[v, i])
+        # Tính bắc cầu: Nếu màu > i+1 thì chắc chắn phải > i (y[v, i+1] => y[v, i])
         # Chuyển sang dạng mệnh đề: (y[v, i] OR NOT y[v, i+1])
         for i in range(1, k):
             cnf.append([y[(v, i)], -y[(v, i + 1)]])
@@ -96,10 +96,10 @@ def build_poph_s_b_cnf(
             y[(v, i)] = vpool.id(f"y_{v}_{i}")
             x[(v, i)] = vpool.id(f"x_{v}_{i}")
 
-        # (12a) Chặn trên: Không đỉnh nào có màu > k
+        # Chặn trên: Không đỉnh nào có màu > k
         cnf.append([-y[(v, k)]])
 
-        # (12b) Tính bắc cầu bậc thang cho biến y
+        # Tính bắc cầu bậc thang cho biến y
         for i in range(1, k):
             cnf.append([y[(v, i)], -y[(v, i + 1)]])
 

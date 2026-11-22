@@ -47,7 +47,7 @@ def inspect_dataset(data_dir: str = "data/GEOM") -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run BCP benchmarks on 33 GEOM instances.")
     parser.add_argument("--check-dataset", action="store_true", help="Verify all 33 GEOM instances and Greedy UB")
-    parser.add_argument("--method", type=str, default="POP-S-B", choices=["ASS-S-B", "POP-S-B"])
+    parser.add_argument("--method", type=str, default="POP-S-B", choices=["ASS-S-B", "POP-S-B", "POPH-S-B"])
     parser.add_argument("--mode", type=str, default="incremental", choices=["multi-shot", "incremental"])
     parser.add_argument("--solver", type=str, default="cadical153", help="PySAT solver name")
     parser.add_argument("--amo", type=str, default="seqcounter", help="AMO encoding for ASS-S-B")
@@ -79,7 +79,7 @@ def main() -> None:
             )
         else:
             runner = PopSatBCPSolver(
-                model_type="POP-S-B", solver_name=args.solver, mode=args.mode, timeout=args.timeout
+                model_type=args.method, solver_name=args.solver, mode=args.mode, timeout=args.timeout
             )
         res, _ = runner.solve(g)
         results.append(res.to_dict())

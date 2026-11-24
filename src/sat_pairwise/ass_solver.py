@@ -8,8 +8,9 @@
        SAT solver (tận dụng các mệnh đề học được - learned clauses) và chỉ thêm các
        mệnh đề đơn (unit clauses) [-x_{v, c}] để khóa các màu c > k.
 """
+import multiprocessing as mp
 import time
-from typing import Dict, Optional, Set, Tuple
+from typing import Callable, Dict, Optional, Set, Tuple
 from pysat.solvers import Solver
 from src.common.base_solver import BaseBCPSolver, SolverResult
 from src.common.bounds import compute_initial_bounds
@@ -55,13 +56,21 @@ class AssSatBCPSolver(BaseBCPSolver):
         self.mode = mode
         self.amo_type = amo_type
 
-    def solve(self, graph: BCPGraph) -> Tuple[SolverResult, Optional[Dict[int, int]]]:
-        t0 = time.perf_counter()
-
-        # Bước 1: Tính cận dưới ban đầu (lb) và cận trên tham lam H(G) (init_ub)
-        lb, init_ub, best_coloring = compute_initial_bounds(graph)
+    def _run_search(
+        self,
+        graph: BCPGraph,
+        t0: float,
+        lb: int,
+        init_ub: int,
+        best_coloring: Dict[int, int],
+        on_update: Callable,
+    ) -> None:
+        """
+        Vòng lặp tìm kiếm tuyến tính giảm dần (Descending Linear Search).
+        Mỗi khi tìm được cận mới hoặc cập nhật thống kê CNF, gọi `on_update(...)`
+        để gửi kết quả về tiến trình cha (phòng trường hợp C++ SAT solver bị cắt ngang do hết giờ).
+        """
         best_ub = init_ub
-
         encode_time = 0.0
         solve_time = 0.0
         n_vars, n_clauses = 0, 0
@@ -74,9 +83,9 @@ class AssSatBCPSolver(BaseBCPSolver):
             cnf, x_vars, _ = build_ass_s_b_cnf(graph, init_ub, amo_type=self.amo_type)
             encode_time += time.perf_counter() - t_enc
             n_vars, n_clauses = cnf.nv, len(cnf.clauses)
+            on_update(lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, False)
 
             with Solver(name=self.solver_name, bootstrap_with=cnf) as solver:
-                # Theo dõi màu lớn nhất chưa bị khóa trong solver
                 locked_from_color = init_ub
                 k = best_ub - 1
 
@@ -88,26 +97,24 @@ class AssSatBCPSolver(BaseBCPSolver):
                             solver.add_clause([-x_vars[(v, c_forbid)]])
                     locked_from_color = k
 
-                    # Gọi SAT solver kiểm tra xem có tô được bằng k màu không
                     t_sol = time.perf_counter()
                     sat = solver.solve()
                     solve_time += time.perf_counter() - t_sol
 
                     if not sat:
-                        # UNSAT: Không thể tô đồ thị bằng k màu
-                        # => Nghiệm tối ưu chắc chắn là k + 1!
+                        # UNSAT: Không thể tô đồ thị bằng k màu => Nghiệm tối ưu là k + 1!
                         lb = k + 1
+                        on_update(lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, False)
                         break
 
-                    # SAT: Trích xuất phép tô màu mới và kiểm tra tính hợp lệ
                     model_set = set(solver.get_model())
                     coloring = extract_ass_coloring(graph, k, x_vars, model_set)
                     valid, span, _ = validate_bcp_solution(graph, coloring)
                     if valid:
                         best_ub = span
                         best_coloring = coloring
-                        # Tiếp tục thử giảm số màu xuống (span - 1)
                         k = span - 1
+                        on_update(lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, False)
                     else:
                         break
 
@@ -117,14 +124,13 @@ class AssSatBCPSolver(BaseBCPSolver):
         else:
             k = best_ub - 1
             while k >= lb and (time.perf_counter() - t0) < self.timeout:
-                # Tạo công thức CNF mới hoàn toàn cho đúng k màu
                 t_enc = time.perf_counter()
                 cnf, x_vars, _ = build_ass_s_b_cnf(graph, k, amo_type=self.amo_type)
                 encode_time += time.perf_counter() - t_enc
 
-                # Ghi nhận số biến và số mệnh đề ở lần mã hóa đầu tiên (k = H(G) - 1)
                 if n_vars == 0:
                     n_vars, n_clauses = cnf.nv, len(cnf.clauses)
+                on_update(lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, False)
 
                 with Solver(name=self.solver_name, bootstrap_with=cnf) as solver:
                     t_sol = time.perf_counter()
@@ -132,11 +138,10 @@ class AssSatBCPSolver(BaseBCPSolver):
                     solve_time += time.perf_counter() - t_sol
 
                     if not sat:
-                        # UNSAT: Chứng minh được k màu là bất khả thi => Tối ưu là k + 1
                         lb = k + 1
+                        on_update(lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, False)
                         break
 
-                    # SAT: Giải mã nghiệm và cập nhật cận trên tốt nhất
                     model_set = set(solver.get_model())
                     coloring = extract_ass_coloring(graph, k, x_vars, model_set)
                     valid, span, _ = validate_bcp_solution(graph, coloring)
@@ -144,8 +149,66 @@ class AssSatBCPSolver(BaseBCPSolver):
                         best_ub = span
                         best_coloring = coloring
                         k = span - 1
+                        on_update(lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, False)
                     else:
                         break
+
+        on_update(lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, True)
+
+    def solve(self, graph: BCPGraph) -> Tuple[SolverResult, Optional[Dict[int, int]]]:
+        t0 = time.perf_counter()
+
+        # Bước 1: Tính cận dưới ban đầu (lb) và cận trên tham lam H(G) (init_ub)
+        lb, init_ub, best_coloring = compute_initial_bounds(graph)
+        best_ub = init_ub
+        encode_time = 0.0
+        solve_time = 0.0
+        n_vars, n_clauses = 0, 0
+
+        # Bước 2: Chạy vòng lặp SAT trong tiến trình con (fork) để có thể ngắt cứng (hard timeout)
+        # ngay lập tức khi C++ CaDiCaL bị kẹt ở một bước k khó quá thời gian self.timeout.
+        ctx = mp.get_context("fork")
+        parent_conn, child_conn = ctx.Pipe(duplex=False)
+
+        def _worker(conn):
+            def _send(c_lb, c_ub, c_col, c_nv, c_nc, c_et, c_st, done):
+                try:
+                    conn.send((c_lb, c_ub, c_col, c_nv, c_nc, c_et, c_st, done))
+                except Exception:
+                    pass
+
+            try:
+                self._run_search(graph, t0, lb, init_ub, best_coloring, _send)
+            finally:
+                conn.close()
+
+        proc = ctx.Process(target=_worker, args=(child_conn,))
+        proc.start()
+        child_conn.close()
+
+        finished = False
+        while not finished:
+            elapsed = time.perf_counter() - t0
+            remaining = self.timeout - elapsed
+            if remaining <= 0:
+                break
+            if parent_conn.poll(min(remaining, 0.1)):
+                try:
+                    msg = parent_conn.recv()
+                    lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, finished = msg
+                except EOFError:
+                    break
+
+        if proc.is_alive():
+            proc.kill()
+            proc.join()
+            # Nếu bị cắt ngang do timeout khi đang ở trong solver.solve(), cộng phần thời gian đó vào solve_time
+            total_elapsed = time.perf_counter() - t0
+            solve_time = max(solve_time, total_elapsed - encode_time)
+        else:
+            proc.join()
+
+        parent_conn.close()
 
         # Bước cuối: Đóng gói kết quả chuẩn hóa vào SolverResult
         total_time = time.perf_counter() - t0

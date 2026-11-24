@@ -15,7 +15,11 @@ schema so that they can be used by the project's benchmark/reporting pipeline.
 """
 from __future__ import annotations
 
+import glob
 import math
+from pathlib import Path
+import shutil
+import sys
 import time
 from typing import Dict, Optional, Tuple
 
@@ -200,7 +204,7 @@ class CplexCPBCPSolver(BaseBCPSolver):
         z_max = model.integer_var(min=1, max=init_ub, name="z_max")
 
         for u, v, distance in graph.edges:
-            model.add(abs(colors[u] - colors[v]) >= distance)
+            model.add(model.abs(colors[u] - colors[v]) >= distance)
 
         for v in range(graph.n_vertices):
             model.add(colors[v] <= z_max)
@@ -208,13 +212,27 @@ class CplexCPBCPSolver(BaseBCPSolver):
         model.minimize(z_max)
         encode_time = time.perf_counter() - t_encode
 
+        # Tự động tìm file thực thi cpoptimizer trong PATH, .venv/bin, hoặc /opt/ibm/ILOG/
+        execfile = shutil.which("cpoptimizer")
+        if not execfile:
+            venv_cpo = Path(sys.executable).resolve().parent / "cpoptimizer"
+            if venv_cpo.is_file():
+                execfile = str(venv_cpo)
+        if not execfile:
+            matches = sorted(glob.glob("/opt/ibm/ILOG/CPLEX_Studio*/cpoptimizer/bin/*/cpoptimizer"))
+            if matches:
+                execfile = matches[-1]
+
         remaining = self.timeout - (time.perf_counter() - t0)
         if remaining > 0:
             t_solve = time.perf_counter()
-            solution = model.solve(
-                TimeLimit=max(0.001, remaining),
-                LogVerbosity="Normal" if self.log_output else "Quiet",
-            )
+            solve_kwargs = {
+                "TimeLimit": max(0.001, remaining),
+                "LogVerbosity": "Normal" if self.log_output else "Quiet",
+            }
+            if execfile:
+                solve_kwargs["execfile"] = execfile
+            solution = model.solve(**solve_kwargs)
             solve_time = time.perf_counter() - t_solve
 
             if solution is not None:

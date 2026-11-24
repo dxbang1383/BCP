@@ -2,7 +2,8 @@
 [Thành viên 2] Bộ điều phối giải SAT cho mô hình POP-S-B và POPH-S-B (Hỗ trợ Multi-shot SAT và Incremental SAT).
 Tài liệu tham khảo: Faber và cộng sự (SAT 2024), Mục 4.1 & Bảng 3, Bảng 5.
 """
-from typing import Dict, Optional, Tuple
+from typing import Callable, Dict, Optional, Tuple
+import multiprocessing as mp
 import time
 from pysat.solvers import Solver
 from src.common.base_solver import BaseBCPSolver, SolverResult
@@ -68,12 +69,15 @@ class PopSatBCPSolver(BaseBCPSolver):
             cnf, y_vars, _ = build_pop_s_b_cnf(graph, k)
             return cnf, y_vars
 
-    def solve(self, graph: BCPGraph) -> Tuple[SolverResult, Optional[Dict[int, int]]]:
-        t0 = time.perf_counter()
-
-        # Bước 1: Tính các mốc cận ban đầu bằng thuật toán tham lam Greedy
-        # lb: cận dưới thô, init_ub: cận trên xuất phát, best_coloring: phương án tô màu tạm thời
-        lb, init_ub, best_coloring = compute_initial_bounds(graph)
+    def _run_search(
+        self,
+        graph: BCPGraph,
+        t0: float,
+        lb: int,
+        init_ub: int,
+        best_coloring: Dict[int, int],
+        on_update: Callable,
+    ) -> None:
         best_ub = init_ub
         encode_time = 0.0
         solve_time = 0.0
@@ -83,43 +87,36 @@ class PopSatBCPSolver(BaseBCPSolver):
         # CHIẾN LƯỢC 1: INCREMENTAL SAT (GIẢI TĂNG DẦN / KẾ THỪA TRẠNG THÁI)
         # =========================================================================
         if self.mode == "incremental":
-            # Tạo bộ công thức CNF nền tảng một lần duy nhất với số màu init_ub
             t_enc = time.perf_counter()
             cnf, y_vars = self._build_cnf(graph, init_ub)
             encode_time += time.perf_counter() - t_enc
             n_vars, n_clauses = cnf.nv, len(cnf.clauses)
+            on_update(lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, False)
 
-            # Khởi tạo SAT Solver đúng một lần duy nhất
             with Solver(name=self.solver_name, bootstrap_with=cnf) as solver:
-                k = best_ub - 1  # Bắt đầu thử ép giảm số màu từ best_ub - 1 xuống
+                k = best_ub - 1
 
-                # Vòng lặp hạ dần số màu k cho đến khi chạm cận dưới lb hoặc hết giờ (timeout)
                 while k >= lb and (time.perf_counter() - t0) < self.timeout:
-                    # Ép không được dùng màu > k bằng cách thêm mệnh đề cấm: ~y_{v, k} cho mọi đỉnh v
                     for v in range(graph.n_vertices):
                         solver.add_clause([-y_vars[(v, k)]])
 
-                    # Gọi SAT solver giải tiếp (solver kế thừa toàn bộ learned clauses từ trước)
                     t_sol = time.perf_counter()
                     sat = solver.solve()
                     solve_time += time.perf_counter() - t_sol
 
                     if not sat:
-                        # UNSAT: Đã chứng minh không thể tô với <= k màu!
-                        # Nghĩa là k + 1 chính là CẬN DƯỚI TỐI ƯU TUYỆT ĐỐI
                         lb = k + 1
+                        on_update(lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, False)
                         break
 
-                    # SAT: Tìm được cách tô hợp lệ với k màu
                     model_set = set(solver.get_model())
                     coloring = extract_pop_coloring(graph, k, y_vars, model_set)
-
-                    # Kiểm tra lại tính hợp lệ của nghiệm
                     valid, span, _ = validate_bcp_solution(graph, coloring)
                     if valid:
-                        best_ub = span                 # Cập nhật kỷ lục cận trên mới
+                        best_ub = span
                         best_coloring = coloring
-                        k = span - 1                   # Nhảy cóc thông minh xuống span - 1
+                        k = span - 1
+                        on_update(lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, False)
                     else:
                         break
 
@@ -128,27 +125,24 @@ class PopSatBCPSolver(BaseBCPSolver):
         # =========================================================================
         else:
             k = best_ub - 1
-            # Mỗi vòng lặp giảm k, ta xóa solver cũ và tạo mới solver từ đầu
             while k >= lb and (time.perf_counter() - t0) < self.timeout:
-                # 1. Sinh lại toàn bộ công thức CNF từ đầu cho đúng k màu
                 t_enc = time.perf_counter()
                 cnf, y_vars = self._build_cnf(graph, k)
                 encode_time += time.perf_counter() - t_enc
                 if n_vars == 0:
                     n_vars, n_clauses = cnf.nv, len(cnf.clauses)
+                on_update(lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, False)
 
-                # 2. Khởi tạo một SAT Solver mới tinh và nạp CNF vào
                 with Solver(name=self.solver_name, bootstrap_with=cnf) as solver:
                     t_sol = time.perf_counter()
                     sat = solver.solve()
                     solve_time += time.perf_counter() - t_sol
 
                     if not sat:
-                        # UNSAT: k màu vô nghiệm -> k + 1 là tối ưu tuyệt đối!
                         lb = k + 1
+                        on_update(lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, False)
                         break
 
-                    # SAT: Giải mã nghiệm và cập nhật kỷ lục
                     model_set = set(solver.get_model())
                     coloring = extract_pop_coloring(graph, k, y_vars, model_set)
                     valid, span, _ = validate_bcp_solution(graph, coloring)
@@ -156,8 +150,62 @@ class PopSatBCPSolver(BaseBCPSolver):
                         best_ub = span
                         best_coloring = coloring
                         k = span - 1
+                        on_update(lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, False)
                     else:
                         break
+
+        on_update(lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, True)
+
+    def solve(self, graph: BCPGraph) -> Tuple[SolverResult, Optional[Dict[int, int]]]:
+        t0 = time.perf_counter()
+
+        lb, init_ub, best_coloring = compute_initial_bounds(graph)
+        best_ub = init_ub
+        encode_time = 0.0
+        solve_time = 0.0
+        n_vars, n_clauses = 0, 0
+
+        ctx = mp.get_context("fork")
+        parent_conn, child_conn = ctx.Pipe(duplex=False)
+
+        def _worker(conn):
+            def _send(c_lb, c_ub, c_col, c_nv, c_nc, c_et, c_st, done):
+                try:
+                    conn.send((c_lb, c_ub, c_col, c_nv, c_nc, c_et, c_st, done))
+                except Exception:
+                    pass
+
+            try:
+                self._run_search(graph, t0, lb, init_ub, best_coloring, _send)
+            finally:
+                conn.close()
+
+        proc = ctx.Process(target=_worker, args=(child_conn,))
+        proc.start()
+        child_conn.close()
+
+        finished = False
+        while not finished:
+            elapsed = time.perf_counter() - t0
+            remaining = self.timeout - elapsed
+            if remaining <= 0:
+                break
+            if parent_conn.poll(min(remaining, 0.1)):
+                try:
+                    msg = parent_conn.recv()
+                    lb, best_ub, best_coloring, n_vars, n_clauses, encode_time, solve_time, finished = msg
+                except EOFError:
+                    break
+
+        if proc.is_alive():
+            proc.kill()
+            proc.join()
+            total_elapsed = time.perf_counter() - t0
+            solve_time = max(solve_time, total_elapsed - encode_time)
+        else:
+            proc.join()
+
+        parent_conn.close()
 
         # Đóng gói toàn bộ kết quả thực nghiệm vào đối tượng SolverResult
         total_time = time.perf_counter() - t0

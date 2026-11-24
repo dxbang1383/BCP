@@ -33,13 +33,65 @@ Bandwidth Coloring Problem \sep SAT Encoding \sep Order Encoding \sep Pairwise E
 
 \section{Introduction}
 % [Thành viên 1 phụ trách]
+The Graph Coloring Problem (GCP) is one of the most fundamental NP-hard problems in combinatorial optimization and theoretical computer science. Given an undirected graph $G = (V, E)$, the GCP asks for an assignment of positive integers (called \emph{colors}) to the vertices such that no two adjacent vertices share the same color, while minimizing the total number of used colors. In many real-world applications---most notably frequency assignment in wireless communication networks \cite{Dias2021BMCP}, register allocation, and timetable scheduling---adjacent entities require not merely distinct labels, but a sufficient separation between their assigned values to prevent signal interference. This natural generalization gives rise to the \emph{Bandwidth Coloring Problem} (BCP).
+
+In the BCP, each edge $e = \{u, v\} \in E$ is associated with a positive integer weight $d(e) \in \mathbb{N}^+$ representing the minimum required distance between the colors assigned to endpoints $u$ and $v$. A coloring $c: V \to \mathbb{N}^+$ is valid if $|c(u) - c(v)| \ge d(\{u, v\})$ holds for all $\{u, v\} \in E$, and the objective is to minimize the maximum assigned color $\max_{v \in V} c(v)$ (often referred to as the \emph{span}). Due to the presence of non-uniform distance constraints, standard graph coloring reductions and symmetry-breaking techniques (such as arbitrary color label permutations or clique pre-coloring) are no longer directly applicable, making the BCP computationally challenging even on medium-sized graphs with 60 to 120 vertices.
+
+Recently, Faber, Jabrayilov, and Mutzel \cite{Faber2024SAT} revisited Boolean Satisfiability (SAT) encodings for graph coloring and generalized the partial-ordering (order) encoding to the BCP. In this project, we conduct an in-depth experimental study of SAT encodings for the BCP on the standard benchmark suite of 33 geometric graphs (\texttt{GEOM}) introduced by Michael Trick. Our main contributions include:
+\begin{enumerate}
+    \item Implementing the classical assignment-based SAT encoding (\texttt{ASS-S-B}) and systematically evaluating five At-Most-One (AMO) cardinality encodings: Pairwise, Sequential Counter \cite{Sinz2005Card}, Binary, Commander, and 2D Product.
+    \item Implementing the partial-ordering SAT encodings (\texttt{POP-S-B} and its hybrid variant \texttt{POPH-S-B}) and comparing descending linear search under both \emph{multi-shot SAT} and \emph{incremental SAT} solving strategies.
+    \item Benchmarking the SAT approaches against exact Integer Linear Programming (\texttt{ASS-I-B}, \texttt{POP-I-B}, \texttt{POPH-I-B}) and Constraint Programming (CP-SAT) baselines across all 33 \texttt{GEOM} instances.
+\end{enumerate}
 
 \section{Preliminaries and Problem Definition}
 % [Thành viên 1 phụ trách: Định nghĩa BCP, cận trên tham lam H(G)]
+Let $G = (V, E)$ be an undirected simple graph with vertex set $V = V(G)$ ($n = |V|$), edge set $E = E(G)$ ($m = |E|$), and an edge distance function $d: E \to \mathbb{N}^+$. We denote the average edge weight of $G$ by $\bar{d} = \frac{1}{|E|} \sum_{e \in E} d(e)$. Note that in the DIMACS \texttt{GEOM} benchmark files, self-loops of the form $e = \{u, u\}$ specify vertex demands for the Bandwidth Multicoloring Problem (BMCP); following Faber et al. \cite{Faber2024SAT} and Dias et al. \cite{Dias2021BMCP}, self-loops are omitted in the standard BCP.
+
+\textbf{Formal Definition (Bandwidth Coloring Problem --- BCP).} Given a graph $G = (V, E)$ and edge weights $d: E \to \mathbb{N}^+$, find a vertex coloring $c: V \to \{1, 2, \dots, H\}$ satisfying the bandwidth constraint:
+\begin{equation}
+    |c(u) - c(v)| \ge d(\{u, v\}) \quad \forall \{u, v\} \in E,
+\end{equation}
+such that the maximum color used, $z_{\max} = \max_{v \in V} c(v)$, is minimized. When $d(e) = 1$ for all $e \in E$, the BCP reduces to the classical Graph Coloring Problem (GCP).
+
+\textbf{Initial Lower Bound $L(G)$ and Greedy Upper Bound $H(G)$.} Since SAT is a decision problem, solving the optimization problem requires solving a sequence of $k$-colorability queries ($z_{\max} \le k$). To bound the search interval $[L(G), H(G)]$:
+\begin{itemize}
+    \item \emph{Lower Bound $L(G)$:} For any edge $e = \{u, v\} \in E$, satisfying $|c(u) - c(v)| \ge d(e)$ with colors starting at $1$ requires $\max(c(u), c(v)) \ge d(e) + 1$. Thus, $L(G) = \max_{e \in E} (d(e) + 1)$ for $E \neq \emptyset$ (and $1$ otherwise).
+    \item \emph{Greedy Upper Bound $H(G)$:} Following Section 4.1 of \cite{Faber2024SAT}, we compute an initial valid coloring using a bandwidth-aware DSatur greedy heuristic. Uncolored vertices are prioritized by their degree and saturation; each selected vertex $v$ is assigned the smallest positive integer color $c(v) \ge 1$ outside the forbidden intervals $\bigcup_{w \in N(v), \text{colored}} (c(w) - d(v, w), c(w) + d(v, w))$. The resulting maximum color defines the initial upper bound $H(G)$.
+\end{itemize}
 
 \section{SAT Encodings and Solving Strategies for BCP}
 \subsection{Assignment-based Encoding (\texttt{ASS-S-B}) and AMO Variants}
 % [Thành viên 1 phụ trách: Công thức (8a), (9a)-(9d), (11) và 5 biến thể AMO trong PySAT]
+To decide whether a graph $G = (V, E)$ admits a valid bandwidth coloring with span at most $k$ ($1 \le k \le H(G)$), the assignment-based SAT encoding (\texttt{ASS-S-B}) introduces a Boolean variable $x_{v, i} \in \{\text{True}, \text{False}\}$ for each vertex $v \in V$ and each color $i \in \{1, \dots, k\}$, where $x_{v, i} = \text{True}$ if and only if vertex $v$ is assigned color $i$.
+
+First, every vertex must receive \emph{at least one} color (At-Least-One --- ALO):
+\begin{equation}
+    \bigvee_{i=1}^{k} x_{v, i} \quad \forall v \in V. \tag{8a}
+\end{equation}
+
+Second, although not strictly required for soundness, enforcing that each vertex is assigned \emph{at most one} color (At-Most-One --- AMO) prunes redundant multi-color assignments from the search space. In the baseline formulation of Faber et al. \cite{Faber2024SAT}, the Sequential Counter encoding of Sinz \cite{Sinz2005Card} is employed, introducing $k - 1$ auxiliary partial-sum variables $s_{v, i}$ ($i = 1, \dots, k - 1$) and $3k - 4$ clauses per vertex:
+\begin{align}
+    \neg x_{v, i} \lor s_{v, i} &\quad \forall v \in V, i = 1, \dots, k - 1, \tag{9a} \\
+    \neg s_{v, i-1} \lor s_{v, i} &\quad \forall v \in V, i = 2, \dots, k - 1, \tag{9b} \\
+    \neg x_{v, i} \lor \neg s_{v, i-1} &\quad \forall v \in V, i = 2, \dots, k - 1, \tag{9c} \\
+    \neg x_{v, k} \lor \neg s_{v, k-1} &\quad \forall v \in V. \tag{9d}
+\end{align}
+
+Beyond the Sequential Counter, we implement and compare five AMO encodings over the $k$ literals $\{x_{v,1}, \dots, x_{v,k}\}$ of each vertex $v \in V$:
+\begin{enumerate}
+    \item \textbf{Pairwise (Binomial):} Directly forbids every pair of colors $(\neg x_{v, i} \lor \neg x_{v, j})$ for $1 \le i < j \le k$, requiring $0$ auxiliary variables and $\binom{k}{2} = \mathcal{O}(k^2)$ clauses per vertex.
+    \item \textbf{Sequential Counter (SeqCounter):} Equations (9a)--(9d), requiring $k - 1$ auxiliary variables and $3k - 4 = \mathcal{O}(k)$ clauses per vertex.
+    \item \textbf{Binary (Bitwise):} Introduces $B = \lceil \log_2 k \rceil$ auxiliary bit variables per vertex and links each $x_{v, i}$ to the binary representation of $i - 1$, yielding $\lceil \log_2 k \rceil$ auxiliary variables and $k \lceil \log_2 k \rceil = \mathcal{O}(k \log k)$ binary clauses per vertex.
+    \item \textbf{Commander:} Recursively partitions literals into groups of size $g = 3$, enforces pairwise AMO locally within each group, and introduces a commander variable propagated to the next hierarchy level ($\approx k/2$ auxiliary variables and $3.5k = \mathcal{O}(k)$ clauses per vertex).
+    \item \textbf{2D Product:} Arranges the $k$ literals into a $p \times q$ grid ($p = \lceil \sqrt{k} \rceil, q = \lceil k/p \rceil$) with row indicators $u_1, \dots, u_p$ and column indicators $v_1, \dots, v_q$, enforcing AMO on rows and columns separately ($\mathcal{O}(\sqrt{k})$ auxiliary variables and $2k + \binom{p}{2} + \binom{q}{2} = \mathcal{O}(k)$ clauses per vertex).
+\end{enumerate}
+
+Third, to enforce the bandwidth distance constraint $|c(u) - c(v)| \ge d(e)$ on each edge $e = \{u, v\} \in E$, any pair of colors $(i, j)$ with $|i - j| < d(e)$ cannot be simultaneously assigned to $u$ and $v$:
+\begin{equation}
+    \neg x_{u, i} \lor \neg x_{v, j} \quad \forall e = \{u, v\} \in E, \forall i, j \in \{1, \dots, k\} \text{ with } |i - j| < d(e). \tag{11}
+\end{equation}
+By Lemma 1 of \cite{Faber2024SAT}, the number of edge clauses in (11) is $\sum_{e \in E} \big(k(2d(e) - 1) - (d(e)^2 - d(e))\big) = \mathcal{O}(k \cdot |E| \cdot (2\bar{d} - 1))$, which grows linearly with both the color bound $k$ and the average edge weight $\bar{d}$.
 
 \subsection{Partial-Ordering / Order Encodings (\texttt{POP-S-B} and \texttt{POPH-S-B})}
 % [Thành viên 2 phụ trách: Công thức (12a), (12b), (16a)-(16e), (19), (20)]

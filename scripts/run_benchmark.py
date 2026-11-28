@@ -215,7 +215,7 @@ def main() -> None:
 
     if need_sat:
         from src.sat_order.pop_solver import PopSatBCPSolver
-        from src.sat_pairwise.ass_solver import AssSatBCPSolver
+        from src.sat_pairwise.ass_solver import AssignmentBasedSatSolver
     if need_ilp:
         from src.exact_baselines.ilp_solvers import ILPBCPSolver
     if need_cp:
@@ -262,8 +262,11 @@ def main() -> None:
             run_idx += 1
             g = load_geom_instance(fpath)
             if method == "ASS-S-B":
-                runner = AssSatBCPSolver(
-                    solver_name=backend, mode=mode, amo_type=amo, timeout=args.timeout
+                runner = AssignmentBasedSatSolver(
+                    solver_name=backend,
+                    solving_mode=mode,
+                    at_most_one_method=amo,
+                    timeout=args.timeout,
                 )
             elif method in ("POP-S-B", "POPH-S-B"):
                 runner = PopSatBCPSolver(

@@ -95,9 +95,67 @@ By Lemma 1 of \cite{Faber2024SAT}, the number of edge clauses in (11) is $\sum_{
 
 \subsection{Partial-Ordering / Order Encodings (\texttt{POP-S-B} and \texttt{POPH-S-B})}
 % [Thành viên 2 phụ trách: Công thức (12a), (12b), (16a)-(16e), (19), (20)]
+A major bottleneck of the assignment-based encoding \texttt{ASS-S-B} on the Bandwidth Coloring Problem is that the number of conflict clauses in Equation~(11) scales proportionally with the average edge weight $\bar{d}$, reaching $\mathcal{O}(k \cdot |E| \cdot (2\bar{d} - 1))$. To overcome this limitation, Faber et al.~\cite{Faber2024SAT} adapted the partial-ordering (or \emph{order}) encoding~\cite{Tamura2009Order,Jabrayilov2018POP} to the BCP, yielding a compact representation whose size is completely independent of $\bar{d}$.
+
+\paragraph{Pure Partial-Ordering SAT Encoding (\texttt{POP-S-B}).}
+Instead of directly encoding equality $c(v) = i$, the partial-ordering model introduces a Boolean variable $y_{v, i} \in \{\text{True}, \text{False}\}$ for each vertex $v \in V$ and each color $i \in \{1, \dots, k\}$ to represent the strict inequality $c(v) > i$ (i.e., $y_{v, i} = \text{True}$ if and only if the color assigned to vertex $v$ is strictly greater than $i$; equivalently, $\neg y_{v, i}$ indicates $c(v) \le i$). Under this staircase representation, the color of vertex $v$ is uniquely determined as the smallest index $i \in \{1, \dots, k\}$ such that $y_{v, i} = \text{False}$.
+
+For every vertex $v \in V$, a valid order assignment over $\{1, \dots, k\}$ is enforced by two sets of clauses:
+\begin{align}
+    \neg y_{v, k} &\quad \forall v \in V, \tag{12a} \\
+    y_{v, i} \lor \neg y_{v, i+1} &\quad \forall v \in V, \forall i \in \{1, \dots, k - 1\}. \tag{12b}
+\end{align}
+Here, the unit clause~(12a) enforces the upper bound $c(v) \le k$ (no vertex can receive a color strictly greater than $k$), while the binary clause~(12b) enforces monotonicity/transitivity ($y_{v, i+1} \implies y_{v, i}$, meaning that if $c(v) > i + 1$, then necessarily $c(v) > i$). Consequently, the sequence $(y_{v, 1}, \dots, y_{v, k})$ forms a non-increasing unary vector $(1, \dots, 1, 0, \dots, 0)$, which implicitly guarantees that each vertex receives \emph{exactly one} color in $\{1, \dots, k\}$ without requiring any separate ALO or AMO cardinality constraints. For boundary indices outside $\{1, \dots, k\}$, we follow the convention of~\cite{Faber2024SAT}: $y_{v, i} \equiv \text{True}$ for all $i < 1$ (since $c(v) \ge 1 > i$ always holds) and $y_{v, i} \equiv \text{False}$ for all $i > k$.
+
+Using the order variables, vertex $u$ receives color $i$ ($c(u) = i$) if and only if $c(u) > i - 1$ and $c(u) \le i$, which corresponds to the conjunction $(y_{u, i-1} \land \neg y_{u, i})$. For any edge $e = \{u, v\} \in E$ with bandwidth demand $d(e)$, if $c(u) = i$, then vertex $v$ cannot take any color in the forbidden interval $[i - d(e) + 1, i + d(e) - 1]$; in other words, $v$ must satisfy either $c(v) \le i - d(e)$ (represented by $\neg y_{v, i - d(e)}$) or $c(v) \ge i + d(e)$ (i.e., $c(v) > i + d(e) - 1$, represented by $y_{v, i + d(e) - 1}$). This implication $(y_{u, i-1} \land \neg y_{u, i}) \implies (\neg y_{v, i - d(e)} \lor y_{v, i + d(e) - 1})$ translates directly into a single 4-literal clause for each edge $e = \{u, v\} \in E$ and each color $i \in \{1, \dots, k\}$:
+\begin{equation}
+    \neg y_{u, i-1} \lor y_{u, i} \lor \neg y_{v, i - d(e)} \lor y_{v, i + d(e) - 1} \quad \forall e = \{u, v\} \in E, \forall i \in \{1, \dots, k\}. \tag{19}
+\end{equation}
+When an index falls outside $\{1, \dots, k\}$, False literals are omitted from the clause: specifically, for $i = 1$, since $y_{u, 0} \equiv \text{True}$ ($\neg y_{u, 0} \equiv \text{False}$) and $1 - d(e) < 1$ ($\neg y_{v, 1 - d(e)} \equiv \text{False}$), Equation~(19) simplifies to the binary clause $(y_{u, 1} \lor y_{v, d(e)})$ (or the unit clause $y_{u, 1}$ if $d(e) > k$). Similarly, $\neg y_{v, i - d(e)}$ is included only when $i - d(e) \ge 1$, and $y_{v, i + d(e) - 1}$ is included only when $i + d(e) - 1 \le k$. Note that Equation~(19) is symmetric with respect to $u$ and $v$, so it only needs to be stated once per undirected edge $e = \{u, v\} \in E$.
+
+Crucially, because interval conditions $c(v) \le i - d(e)$ and $c(v) \ge i + d(e)$ are each expressed by a \emph{single} order literal rather than enumerating all forbidden colors, \texttt{POP-S-B} requires only $k \cdot |V|$ variables and $k \cdot |V| + k \cdot |E| = \mathcal{O}(k \cdot (|V| + |E|))$ clauses. Its formula size is therefore completely independent of the edge distances $d(e)$.
+
+\paragraph{Hybrid Partial-Ordering SAT Encoding (\texttt{POPH-S-B}).}
+While \texttt{POP-S-B} achieves an asymptotic reduction in clause count, its distance constraints~(19) are 4-literal clauses (4-CNF), which require more literals to be assigned before triggering Unit Propagation (UP) in CDCL SAT solvers compared to shorter clauses. The hybrid encoding \texttt{POPH-S-B} addresses this by combining both the order variables $y_{v, i}$ ($c(v) > i$) and the assignment variables $x_{v, i}$ ($c(v) = i$) for all $v \in V$ and $i \in \{1, \dots, k\}$.
+
+In \texttt{POPH-S-B}, the boundary and transitivity clauses~(12a)--(12b) on $y_{v, i}$ are retained, and channeling clauses are added to enforce the equivalence $x_{v, 1} \iff \neg y_{v, 1}$ and $x_{v, i} \iff (y_{v, i-1} \land \neg y_{v, i})$ for $i \in \{2, \dots, k\}$:
+\begin{align}
+    x_{v, 1} \lor y_{v, 1} &\quad \forall v \in V, \tag{16a} \\
+    \neg x_{v, 1} \lor \neg y_{v, 1} &\quad \forall v \in V, \tag{16b} \\
+    \neg x_{v, i} \lor y_{v, i-1} &\quad \forall v \in V, \forall i \in \{2, \dots, k\}, \tag{16c} \\
+    \neg x_{v, i} \lor \neg y_{v, i} &\quad \forall v \in V, \forall i \in \{2, \dots, k\}, \tag{16d} \\
+    x_{v, i} \lor \neg y_{v, i-1} \lor y_{v, i} &\quad \forall v \in V, \forall i \in \{2, \dots, k\}. \tag{16e}
+\end{align}
+By substituting $x_{u, i}$ for $(y_{u, i-1} \land \neg y_{u, i})$ in the antecedent of the edge constraint, the 4-literal clause~(19) is shortened to a 3-literal clause (3-CNF) directed from endpoint $u$ to endpoint $v$ (and symmetrically from $v$ to $u$):
+\begin{equation}
+    \neg x_{u, i} \lor \neg y_{v, i - d(e)} \lor y_{v, i + d(e) - 1} \quad \forall \{u, v\} \in E, \forall (u, v) \in \{(u, v), (v, u)\}, \forall i \in \{1, \dots, k\}. \tag{20}
+\end{equation}
+Thus, \texttt{POPH-S-B} uses $2k \cdot |V|$ Boolean variables and $(4k - 1)|V| + 2k|E| = \mathcal{O}(k \cdot (|V| + |E|))$ clauses, trading a constant factor of two in variables and edge clauses for 3-CNF bandwidth constraints while preserving independence from $\bar{d}$.
 
 \subsection{Multi-shot SAT vs. Incremental SAT Solving}
 % [Thành viên 2 phụ trách: Descending linear search với Multi-shot và Incremental SAT]
+Because a SAT solver only decides whether a graph $G$ admits a valid bandwidth coloring with span at most $k$, finding the optimal span $\chi_{\text{BCP}}(G) = \min z_{\max}$ requires solving a sequence of decision instances. Following Section~4.1 of Faber et al.~\cite{Faber2024SAT}, we employ a \emph{descending linear search} (top-down search) starting from the initial bounds $[L(G), H(G)]$, where $L(G) = \max_{e \in E}(d(e) + 1)$ and $H(G)$ is the span of the initial coloring produced by the bandwidth-aware DSatur heuristic:
+\begin{enumerate}
+    \item Initialize the best known upper bound $UB \leftarrow H(G)$, best lower bound $LB \leftarrow L(G)$, and target span $k \leftarrow UB - 1$.
+    \item While $k \ge LB$ and the time limit has not been reached, query the SAT solver for a valid coloring with span at most $k$:
+    \begin{itemize}
+        \item \textbf{Case SAT:} Extract the satisfying truth assignment and decode the vertex coloring $c: V \to \{1, \dots, k\}$. Let $s = \max_{v \in V} c(v) \le k$ be the actual span of the decoded solution. We update $UB \leftarrow s$ and immediately tighten the next query to $k \leftarrow s - 1$ (potentially skipping intermediate values if $s < k$).
+        \item \textbf{Case UNSAT:} No valid coloring exists with span $\le k$. We update $LB \leftarrow k + 1 = UB$ and terminate the search, proving that $UB$ is the exact optimal span.
+    \end{itemize}
+\end{enumerate}
+
+Within this descending linear search framework, we implement and compare two distinct SAT solving strategies using the CDCL solver \texttt{CaDiCaL} (\texttt{cadical153} in PySAT):
+
+\paragraph{1. Multi-shot SAT (Non-incremental Solving).}
+In the multi-shot strategy, each decision query for a candidate bound $k$ is treated as a completely independent SAT problem. At every step $k$, the CNF formula $\varphi(G, k)$ is generated from scratch using only variables indexed in $\{1, \dots, k\}$, a fresh SAT solver instance is initialized, and the previous solver instance is discarded after `solve()` returns. While multi-shot solving ensures that the formula size at step $k$ is strictly tailored to $k$ colors, it incurs repeated encoding overhead and discards all solver state accumulated during previous SAT queries.
+
+\paragraph{2. Incremental SAT (Stateful Solving via Unit Clause Tightening).}
+A key structural property of both the assignment and partial-ordering encodings is that the CNF formula for $k - 1$ colors can be obtained from the formula for $k$ colors simply by forbidding color $k$ at every vertex, without removing any existing clauses. In our incremental strategy:
+\begin{itemize}
+    \item The CNF formula $\varphi(G, H(G))$ is constructed and loaded into the SAT solver \emph{only once} at the initial greedy upper bound $H(G)$.
+    \item To test a smaller target bound $k < H(G)$ in \texttt{POP-S-B} and \texttt{POPH-S-B}, we append the unit clauses $\neg y_{v, k}$ for all $v \in V$ directly into the persistent solver via \texttt{solver.add\_clause([-y[v, k]])}. By unit propagation on the transitivity clauses~(12b) ($y_{v, i} \lor \neg y_{v, i+1}$) and channeling clauses~(16c), setting $y_{v, k} = \text{False}$ automatically forces $y_{v, c} = \text{False}$ and $x_{v, c+1} = \text{False}$ for all higher colors $c \ge k$, restricting every vertex to colors in $\{1, \dots, k\}$. (Analogously, in incremental \texttt{ASS-S-B}, we add the unit clauses $\neg x_{v, c}$ for all $v \in V$ and $c \in \{k + 1, \dots, UB_{\text{prev}}\}$).
+\end{itemize}
+Because adding permanent unit clauses monotonically restricts the search space as $k$ decreases, all conflict clauses learned by the CDCL solver at larger bounds remain logically valid at smaller bounds. Consequently, incremental SAT preserves the solver's learned clauses, variable activity scores (VSIDS), and phase-saving heuristics across consecutive iterations, eliminating redundant re-encoding and accelerating the final UNSAT proof at $k = \chi_{\text{BCP}}(G) - 1$. In our implementation, both strategies are executed inside an isolated worker process monitored via an inter-process pipe so that hard timeouts can preempt native C++ SAT calls while preserving the best incumbent coloring $(LB, UB)$ found so far.
 
 \section{Exact Mathematical and Constraint Programming Baselines}
 % [Thành viên 3 phụ trách: Mô hình ILP (ASS-I-B, POP-I-B, POPH-I-B) và CP / CP-SAT]

@@ -1,8 +1,8 @@
 """
-[Thành viên 1] Mã hóa bài toán Tô màu Băng thông (Bandwidth Coloring Problem) sang SAT
-theo phương pháp Gán màu trực tiếp (Assignment-based SAT - ký hiệu ASS-S-B trong bài báo).
+Mã hóa bài toán Tô màu Băng thông (Bandwidth Coloring Problem) sang SAT
+theo phương pháp Gán màu trực tiếp (Assignment-based SAT - ký hiệu ASS-S-B).
 
-Ý tưởng cốt lõi (dành cho người mới bắt đầu):
+Ý tưởng cốt lõi:
 - Giả sử ta có tối đa `maximum_colors` màu (đánh số từ 1 đến `maximum_colors`).
 - Với mỗi đỉnh `vertex` và mỗi màu `color`, ta tạo một biến logic Đúng/Sai `x_(vertex, color)`:
     + Nếu `x_(vertex, color)` = True  (Đúng) -> Đỉnh đó ĐƯỢC tô màu `color`.
@@ -11,7 +11,7 @@ theo phương pháp Gán màu trực tiếp (Assignment-based SAT - ký hiệu A
 Để phép tô màu hợp lệ, ta cần 3 nhóm điều kiện (mệnh đề logic):
     1. At-Least-One (Ít nhất một màu): Mỗi đỉnh phải được tô ít nhất 1 màu.
     2. At-Most-One  (Nhiều nhất một màu): Mỗi đỉnh không được nhận cùng lúc 2 màu khác nhau.
-       File này cài đặt đầy đủ 5 cách mã hóa At-Most-One kinh điển:
+       Sử dụng 5 cách mã hóa At-Most-One:
            - Pairwise (So sánh từng cặp)
            - Sequential Counter (Bộ đếm tuần tự - Sinz 2005)
            - Binary (Mã hóa nhị phân)
@@ -52,10 +52,6 @@ PYSAT_ENCODING_TYPE_MAP = {
 
 # ==============================================================================
 # PHẦN 1: CÁC HÀM MÃ HÓA ĐIỀU KIỆN CHỌN MÀU CHO MỘT ĐỈNH
-# Lưu ý cách biểu diễn trong thư viện PySAT:
-#   - Số nguyên dương  `5` nghĩa là biến số 5 mang giá trị True  (x_5)
-#   - Số nguyên âm    `-5` nghĩa là biến số 5 mang giá trị False (NOT x_5)
-#   - Một danh sách `[1, -2, 3]` biểu diễn phép HOẶC (OR): (x_1 OR (NOT x_2) OR x_3)
 # ==============================================================================
 
 
@@ -71,7 +67,7 @@ def encode_at_least_one(variable_list: List[int]) -> List[int]:
 
 def encode_at_most_one_pairwise(variable_list: List[int]) -> List[List[int]]:
     """
-    Cách 1: Mã hóa At-Most-One bằng phương pháp Pairwise (So sánh từng cặp).
+    Mã hóa At-Most-One bằng phương pháp Pairwise (So sánh từng cặp).
 
     Ý tưởng:
         Cứ lấy ra bất kỳ 2 biến nào trong danh sách, cấm chúng cùng bằng True.
@@ -81,14 +77,12 @@ def encode_at_most_one_pairwise(variable_list: List[int]) -> List[List[int]]:
         Sinh ra 3 mệnh đề: [-x_1, -x_2], [-x_1, -x_3], [-x_2, -x_3].
     """
     clauses: List[List[int]] = []
-    number_of_variables = len(variable_list)
+    n = len(variable_list)
 
-    for first_index in range(number_of_variables):
-        for second_index in range(first_index + 1, number_of_variables):
-            first_variable = variable_list[first_index]
-            second_variable = variable_list[second_index]
+    for i in range(n):
+        for j in range(i + 1, n):
             # Không cho phép cả hai biến cùng nhận giá trị True
-            clauses.append([-first_variable, -second_variable])
+            clauses.append([-i, -j])
 
     return clauses
 
@@ -111,19 +105,19 @@ def encode_at_most_one_sequential_counter(
         - Quy tắc 3 (9c, 9d): Nếu lá cờ trước đó (`index - 1`) đã bật (tức là trước đó đã chọn màu rồi),
                               thì CẤM chọn thêm màu ở vị trí `index`!
     """
-    number_of_variables = len(variable_list)
+    n = len(variable_list)
 
     # Nếu chỉ có 0 hoặc 1 biến thì hiển nhiên không thể có 2 biến cùng True
-    if number_of_variables <= 1:
+    if n <= 1:
         return []
 
     # Nếu chỉ có đúng 2 biến thì chỉ cần 1 mệnh đề cấm cả 2 cùng True
-    if number_of_variables == 2:
+    if n == 2:
         return [[-variable_list[0], -variable_list[1]]]
 
-    # Tạo (number_of_variables - 1) biến phụ làm các lá cờ báo hiệu
+    # Tạo (n - 1) biến phụ làm các lá cờ báo hiệu
     counter_variables: List[int] = []
-    for _ in range(number_of_variables - 1):
+    for _ in range(n - 1):
         new_auxiliary_variable = variable_pool.id()
         counter_variables.append(new_auxiliary_variable)
 
@@ -133,8 +127,8 @@ def encode_at_most_one_sequential_counter(
     # (x_0 => flag_0) viết dưới dạng OR là: (NOT x_0 OR flag_0)
     clauses.append([-variable_list[0], counter_variables[0]])
 
-    # Các vị trí ở giữa (từ chỉ số 1 đến number_of_variables - 2)
-    for index in range(1, number_of_variables - 1):
+    # Các vị trí ở giữa (từ chỉ số 1 đến n - 2)
+    for index in range(1, n - 1):
         current_variable = variable_list[index]
         previous_flag = counter_variables[index - 1]
         current_flag = counter_variables[index]
@@ -148,10 +142,10 @@ def encode_at_most_one_sequential_counter(
         # (9c) Nếu cờ trước đã bật -> CẤM chọn biến hiện tại: (NOT current_variable OR NOT previous_flag)
         clauses.append([-current_variable, -previous_flag])
 
-    # Vị trí cuối cùng (chỉ số number_of_variables - 1):
+    # Vị trí cuối cùng (chỉ số n - 1):
     # (9d) Nếu cờ áp chót đã bật -> CẤM chọn biến cuối cùng
-    last_variable = variable_list[number_of_variables - 1]
-    last_flag = counter_variables[number_of_variables - 2]
+    last_variable = variable_list[n - 1]
+    last_flag = counter_variables[n - 2]
     clauses.append([-last_variable, -last_flag])
 
     return clauses
@@ -194,12 +188,12 @@ def encode_at_most_one_binary(
         Vì `bit_variables` chỉ có thể mang MỘT bộ giá trị 0/1 duy nhất tại một thời điểm,
         nên không thể có 2 biến ở 2 vị trí khác nhau cùng bằng True!
     """
-    number_of_variables = len(variable_list)
-    if number_of_variables <= 1:
+    n = len(variable_list)
+    if n <= 1:
         return []
 
     # Số lượng chữ số nhị phân cần dùng để đánh mã phân biệt hết các vị trí: ceil(log2(N))
-    number_of_bits = math.ceil(math.log2(number_of_variables))
+    number_of_bits = math.ceil(math.log2(n))
 
     bit_variables: List[int] = []
     for _ in range(number_of_bits):
@@ -207,7 +201,7 @@ def encode_at_most_one_binary(
 
     clauses: List[List[int]] = []
 
-    for variable_index in range(number_of_variables):
+    for variable_index in range(n):
         current_variable = variable_list[variable_index]
         binary_digits = convert_number_to_binary_digits(variable_index, number_of_bits)
 
@@ -296,12 +290,12 @@ def encode_at_most_one_product(
             - Ta chỉ cần ép: "Có nhiều nhất 1 Hàng được bật" VÀ "Có nhiều nhất 1 Cột được bật".
               Giao của 1 Hàng và 1 Cột chỉ có duy nhất 1 ô, nên tối đa chỉ 1 biến bằng True!
     """
-    number_of_variables = len(variable_list)
-    if number_of_variables <= 1:
+    n = len(variable_list)
+    if n <= 1:
         return []
 
-    number_of_rows = math.ceil(math.sqrt(number_of_variables))
-    number_of_columns = math.ceil(number_of_variables / number_of_rows)
+    number_of_rows = math.ceil(math.sqrt(n))
+    number_of_columns = math.ceil(n / number_of_rows)
 
     row_variables: List[int] = []
     for _ in range(number_of_rows):
@@ -318,7 +312,7 @@ def encode_at_most_one_product(
     clauses.extend(encode_at_most_one_pairwise(column_variables))
 
     # Gắn mỗi biến vào đúng tọa độ (row_index, column_index) trên bảng
-    for variable_index in range(number_of_variables):
+    for variable_index in range(n):
         current_variable = variable_list[variable_index]
         row_index = variable_index // number_of_columns
         column_index = variable_index % number_of_columns

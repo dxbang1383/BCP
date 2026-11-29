@@ -3,8 +3,11 @@
 \usepackage[numbers]{natbib}
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{graphicx}
+\graphicspath{{../results/figures/}{results/figures/}{figures/}}
 \usepackage{booktabs}
 \usepackage{hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
 
 \begin{document}
 \let\WriteBookmarks\relax
@@ -14,12 +17,12 @@
 \shorttitle{SAT Encodings for the Bandwidth Coloring Problem on GEOM Instances}
 \shortauthors{Group Project - Modern Issues in Computer Science}
 
-\title [mode = title]{An Experimental Study of Pairwise and Partial-Ordering SAT Encodings for the Bandwidth Coloring Problem}
+\title [mode = title]{SAT Encodings for the Bandwidth Coloring Problem}
 
-\author[1]{Thành viên 1}[role=Co-author: Pairwise SAT & AMO Encodings]
-\author[1]{Thành viên 2}[role=Co-author: Order / Partial-Ordering SAT & Incremental Solving]
-\author[1]{Thành viên 3}[role=Co-author: Exact ILP/CP Baselines & Visualization]
-\affiliation[1]{organization={University of Engineering and Technology, Vietnam National University}, city={Hanoi}, country={Vietnam}}
+\author{{Đỗ Xuân Bằng}}
+\author{{Tô Đức Anh}}
+\author{{Trần Đức Diễn}}
+\affiliation[1]{organization={Faculty of Information Technology, VNU University of Engineering and Technology, 144 Xuan Thuy, Cau Giay Ward, Vietnam }}
 
 \begin{abstract}
 In this report, we study and evaluate Boolean Satisfiability (SAT) encodings for the Bandwidth Coloring Problem (BCP) on the benchmark suite of 33 geometric graphs (\texttt{GEOM}). Specifically, we implement and compare the assignment-based / pairwise encoding (\texttt{ASS-S-B}) equipped with various At-Most-One (AMO) cardinality constraints (Pairwise, Sequential Counter, Binary, Commander, and Product via PySAT) against the partial-ordering / order encodings (\texttt{POP-S-B} and \texttt{POPH-S-B}) proposed by Faber, Jabrayilov, and Mutzel (SAT 2024). Both multi-shot SAT and incremental SAT solving strategies are investigated and benchmarked against exact Integer Linear Programming (Gurobi, CPLEX MIP) and Constraint Programming (CPLEX CP, OR-Tools CP-SAT) formulations.
@@ -39,9 +42,9 @@ In the BCP, each edge $e = \{u, v\} \in E$ is associated with a positive integer
 
 Recently, Faber, Jabrayilov, and Mutzel \cite{Faber2024SAT} revisited Boolean Satisfiability (SAT) encodings for graph coloring and generalized the partial-ordering (order) encoding to the BCP. In this project, we conduct an in-depth experimental study of SAT encodings for the BCP on the standard benchmark suite of 33 geometric graphs (\texttt{GEOM}) introduced by Michael Trick. Our main contributions include:
 \begin{enumerate}
-    \item Implementing the classical assignment-based SAT encoding (\texttt{ASS-S-B}) and systematically evaluating five At-Most-One (AMO) cardinality encodings: Pairwise, Sequential Counter \cite{Sinz2005Card}, Binary, Commander, and 2D Product.
+    \item Implementing the classical assignment-based SAT encoding (\texttt{ASS-S-B}) and systematically evaluating five At-Most-One (AMO) cardinality encodings: Pairwise, Sequential Counter \cite{Sinz2005Card}, Binary, Commander \cite{Klieber2007Commander}, and 2D Product \cite{Chen2010Product}.
     \item Implementing the partial-ordering SAT encodings (\texttt{POP-S-B} and its hybrid variant \texttt{POPH-S-B}) and comparing descending linear search under both \emph{multi-shot SAT} and \emph{incremental SAT} solving strategies.
-    \item Benchmarking the SAT approaches against exact Integer Linear Programming (\texttt{ASS-I-B}, \texttt{POP-I-B}, \texttt{POPH-I-B}) and Constraint Programming (CP-SAT) baselines across all 33 \texttt{GEOM} instances.
+    \item Benchmarking the SAT approaches against exact Integer Linear Programming (\texttt{ASS-I-B}, \texttt{POP-I-B}, \texttt{POPH-I-B} on Gurobi and CPLEX MIP) and Constraint Programming (OR-Tools CP-SAT and CPLEX CP Optimizer) baselines across all 33 \texttt{GEOM} instances.
 \end{enumerate}
 
 \section{Preliminaries and Problem Definition}
@@ -59,6 +62,29 @@ such that the maximum color used, $z_{\max} = \max_{v \in V} c(v)$, is minimized
     \item \emph{Lower Bound $L(G)$:} For any edge $e = \{u, v\} \in E$, satisfying $|c(u) - c(v)| \ge d(e)$ with colors starting at $1$ requires $\max(c(u), c(v)) \ge d(e) + 1$. Thus, $L(G) = \max_{e \in E} (d(e) + 1)$ for $E \neq \emptyset$ (and $1$ otherwise).
     \item \emph{Greedy Upper Bound $H(G)$:} Following Section 4.1 of \cite{Faber2024SAT}, we compute an initial valid coloring using a bandwidth-aware DSatur greedy heuristic. Uncolored vertices are prioritized by their degree and saturation; each selected vertex $v$ is assigned the smallest positive integer color $c(v) \ge 1$ outside the forbidden intervals $\bigcup_{w \in N(v), \text{colored}} (c(w) - d(v, w), c(w) + d(v, w))$. The resulting maximum color defines the initial upper bound $H(G)$.
 \end{itemize}
+
+\textbf{GEOM Benchmark Suite Structure.} The 33 \texttt{GEOM} instances are partitioned into nine structural groups following Table~3 of \cite{Faber2024SAT}: sparse graphs (\texttt{GEOM20}--\texttt{GEOM120}), medium-density graphs (suffix \texttt{a}), and high-density graphs (suffix \texttt{b}). Table~\ref{tab:geom_groups} summarizes the instance counts, graph sizes, average edge weights, and initial greedy upper bounds $H(G)$ computed on our dataset.
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Summary of the 33 \texttt{GEOM} benchmark instances partitioned into the nine Table~3 groups of \cite{Faber2024SAT}.}
+\label{tab:geom_groups}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Instance Group} & \textbf{\#} & \textbf{$|V|$ Range} & \textbf{$|E|$ Range} & \textbf{Mean $\bar{d}$} & \textbf{Mean $H(G)$} \\
+\midrule
+\texttt{GEOM[20-50]}     & 4 & 20--50   & 20--127    & 5.39 & 32.50 \\
+\texttt{GEOM[20a-50a]}   & 4 & 20--50   & 37--238    & 5.41 & 42.75 \\
+\texttt{GEOM[20b-50b]}   & 4 & 20--50   & 32--249    & 4.73 & 35.25 \\
+\texttt{GEOM[60-90]}     & 4 & 60--90   & 185--441   & 5.28 & 48.00 \\
+\texttt{GEOM[60a-90a]}   & 4 & 60--90   & 339--789   & 5.42 & 74.00 \\
+\texttt{GEOM[60b-90b]}   & 4 & 60--90   & 366--860   & 5.16 & 87.50 \\
+\texttt{GEOM[100-120]}   & 3 & 100--120 & 547--773   & 5.29 & 68.00 \\
+\texttt{GEOM[100a-120a]} & 3 & 100--120 & 992--1434  & 5.37 & 104.00 \\
+\texttt{GEOM[100b-120b]} & 3 & 100--120 & 1050--1491 & 5.23 & 122.67 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{SAT Encodings and Solving Strategies for BCP}
 \subsection{Assignment-based Encoding (\texttt{ASS-S-B}) and AMO Variants}
@@ -83,15 +109,34 @@ Beyond the Sequential Counter, we implement and compare five AMO encodings over 
     \item \textbf{Pairwise (Binomial):} Directly forbids every pair of colors $(\neg x_{v, i} \lor \neg x_{v, j})$ for $1 \le i < j \le k$, requiring $0$ auxiliary variables and $\binom{k}{2} = \mathcal{O}(k^2)$ clauses per vertex.
     \item \textbf{Sequential Counter (SeqCounter):} Equations (9a)--(9d), requiring $k - 1$ auxiliary variables and $3k - 4 = \mathcal{O}(k)$ clauses per vertex.
     \item \textbf{Binary (Bitwise):} Introduces $B = \lceil \log_2 k \rceil$ auxiliary bit variables per vertex and links each $x_{v, i}$ to the binary representation of $i - 1$, yielding $\lceil \log_2 k \rceil$ auxiliary variables and $k \lceil \log_2 k \rceil = \mathcal{O}(k \log k)$ binary clauses per vertex.
-    \item \textbf{Commander:} Recursively partitions literals into groups of size $g = 3$, enforces pairwise AMO locally within each group, and introduces a commander variable propagated to the next hierarchy level ($\approx k/2$ auxiliary variables and $3.5k = \mathcal{O}(k)$ clauses per vertex).
-    \item \textbf{2D Product:} Arranges the $k$ literals into a $p \times q$ grid ($p = \lceil \sqrt{k} \rceil, q = \lceil k/p \rceil$) with row indicators $u_1, \dots, u_p$ and column indicators $v_1, \dots, v_q$, enforcing AMO on rows and columns separately ($\mathcal{O}(\sqrt{k})$ auxiliary variables and $2k + \binom{p}{2} + \binom{q}{2} = \mathcal{O}(k)$ clauses per vertex).
+    \item \textbf{Commander \cite{Klieber2007Commander}:} Recursively partitions literals into groups of size $g = 3$, enforces pairwise AMO locally within each group, and introduces a commander variable propagated to the next hierarchy level ($\approx k/2$ auxiliary variables and $\approx 3.5k = \mathcal{O}(k)$ clauses per vertex).
+    \item \textbf{2D Product \cite{Chen2010Product}:} Arranges the $k$ literals into a $p \times q$ grid ($p = \lceil \sqrt{k} \rceil, q = \lceil k/p \rceil$) with row indicators $u_1, \dots, u_p$ and column indicators $v_1, \dots, v_q$, enforcing pairwise AMO on rows and columns separately ($p + q = \mathcal{O}(\sqrt{k})$ auxiliary variables and $2k + \binom{p}{2} + \binom{q}{2} = \mathcal{O}(k)$ clauses per vertex).
 \end{enumerate}
+
+Table~\ref{tab:amo_complexity} contrasts the theoretical variable and clause complexities of the five AMO encodings per vertex with $k$ colors.
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Theoretical per-vertex complexity of the five At-Most-One (AMO) encodings over $k$ color literals in \texttt{ASS-S-B}.}
+\label{tab:amo_complexity}
+\begin{tabular}{lccc}
+\toprule
+\textbf{AMO Encoding} & \textbf{Auxiliary Variables} & \textbf{Clauses per Vertex} & \textbf{Clause Complexity} \\
+\midrule
+Pairwise (Binomial) & $0$ & $\binom{k}{2} = k(k-1)/2$ & $\mathcal{O}(k^2)$ \\
+Sequential Counter \cite{Sinz2005Card} & $k - 1$ & $3k - 4$ & $\mathcal{O}(k)$ \\
+Binary (Bitwise) & $\lceil \log_2 k \rceil$ & $k \lceil \log_2 k \rceil$ & $\mathcal{O}(k \log k)$ \\
+Commander ($g = 3$) \cite{Klieber2007Commander} & $\approx k/2$ & $\approx 3.5k$ & $\mathcal{O}(k)$ \\
+2D Product \cite{Chen2010Product} & $\lceil \sqrt{k} \rceil + \lceil k / \lceil \sqrt{k} \rceil \rceil$ & $2k + \binom{p}{2} + \binom{q}{2}$ & $\mathcal{O}(k)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 Third, to enforce the bandwidth distance constraint $|c(u) - c(v)| \ge d(e)$ on each edge $e = \{u, v\} \in E$, any pair of colors $(i, j)$ with $|i - j| < d(e)$ cannot be simultaneously assigned to $u$ and $v$:
 \begin{equation}
     \neg x_{u, i} \lor \neg x_{v, j} \quad \forall e = \{u, v\} \in E, \forall i, j \in \{1, \dots, k\} \text{ with } |i - j| < d(e). \tag{11}
 \end{equation}
-By Lemma 1 of \cite{Faber2024SAT}, the number of edge clauses in (11) is $\sum_{e \in E} \big(k(2d(e) - 1) - (d(e)^2 - d(e))\big) = \mathcal{O}(k \cdot |E| \cdot (2\bar{d} - 1))$, which grows linearly with both the color bound $k$ and the average edge weight $\bar{d}$.
+By Lemma 1 of \cite{Faber2024SAT}, the number of edge clauses in (11) is $\sum_{e \in E} \big(k(2d(e) - 1) - (d(e)^2 - d(e))\big) = \mathcal{O}(k \cdot |E| \cdot (2\bar{d} - 1))$, which grows linearly with both the color bound $k$ and the average edge weight $\bar{d}$. In our implementation (\texttt{src/sat\_pairwise/}), both multi-shot and incremental descending linear search are provided for \texttt{ASS-S-B}; in incremental mode, the CNF is built once at $H(G)$ and progressively tightened to bound $k$ by asserting unit clauses $\neg x_{v, c}$ for all $v \in V$ and all forbidden colors $c \in \{k+1, \dots, UB_{\text{prev}}\}$.
 
 \subsection{Partial-Ordering / Order Encodings (\texttt{POP-S-B} and \texttt{POPH-S-B})}
 % [Thành viên 2 phụ trách: Công thức (12a), (12b), (16a)-(16e), (19), (20)]
@@ -161,10 +206,115 @@ Because adding permanent unit clauses monotonically restricts the search space a
 % [Thành viên 3 phụ trách: Mô hình ILP (ASS-I-B, POP-I-B, POPH-I-B) và CP / CP-SAT]
 
 \section{Experimental Evaluation on 33 GEOM Instances}
-% [Thành viên 3 tổng hợp bảng Table 3, Table 5 và biểu đồ từ thư viện cnsplots]
+
+\subsection{Experimental Setup}
+All experiments were executed across the complete suite of 33 \texttt{GEOM} instances under a uniform hard wall-clock timeout of \textbf{20 seconds per instance}, yielding 726 benchmark runs across 22 solver configurations (10 \texttt{ASS-S-B} variants, 4 \texttt{POP-S-B}/\texttt{POPH-S-B} variants, 6 ILP configurations on Gurobi and CPLEX MIP, and 2 CP solvers on OR-Tools CP-SAT and CPLEX CP Optimizer) logged in \texttt{results/raw\_logs/benchmark.csv}. All SAT encodings were solved using \texttt{CaDiCaL} (\texttt{cadical153} via PySAT) inside an isolated child process with inter-process pipe streaming so that hard timeouts preempt native C++ SAT calls accurately while preserving the best validated coloring $(LB, UB)$ found prior to termination.
+
+\subsection{Evaluation of \texttt{ASS-S-B}: Impact of AMO Encodings and Solving Modes}
+% [Thành viên 1 phụ trách phân tích thực nghiệm ASS-S-B, 5 biến thể AMO và so sánh kích thước mã hóa]
+Table~\ref{tab:ass_amo_summary} reports the aggregate performance of all ten \texttt{ASS-S-B} configurations (5 AMO encodings $\times$ 2 solving modes) over the 33 \texttt{GEOM} instances, alongside the average runtime on the 15 instances solved optimally by every \texttt{ASS-S-B} configuration.
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Aggregate performance of the 10 \texttt{ASS-S-B} configurations (5 AMO encodings $\times$ 2 solving modes) on all 33 \texttt{GEOM} instances (20\,s timeout, \texttt{CaDiCaL 1.5.3}). ``Opt'' denotes proven optimality ($LB = UB$); ``Match UB'' counts instances whose best found span equals the known optimum in Table~5 of \cite{Faber2024SAT}; ``Common 15 (s)'' is mean total runtime on the 15 instances solved by all 10 variants.}
+\label{tab:ass_amo_summary}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccccc}
+\toprule
+\textbf{Mode} & \textbf{AMO Encoding} & \textbf{Opt} & \textbf{Match UB} & \textbf{Mean Vars} & \textbf{Mean Clauses} & \textbf{Enc (s)} & \textbf{Total (s)} & \textbf{Common 15 (s)} & \textbf{Mean UB} \\
+\midrule
+Incremental & Pairwise    & 16/33 & 20/33 & 5,416.7  & 655,829.0 & 0.292 & 11.251 & 1.181 & 48.58 \\
+Incremental & SeqCounter  & 16/33 & 21/33 & 10,763.3 & 433,995.7 & 0.211 & 11.129 & 0.895 & 48.58 \\
+Incremental & Binary      & 16/33 & 22/33 & 5,878.5  & 454,688.1 & 0.222 & 10.964 & 0.937 & 48.52 \\
+Incremental & Commander   & \textbf{17/33} & \textbf{24/33} & 8,089.1  & 436,565.7 & 0.210 & \textbf{10.945} & \textbf{0.743} & \textbf{48.48} \\
+Incremental & Product     & 16/33 & 23/33 & 6,655.5  & \textbf{433,949.9} & \textbf{0.204} & 11.274 & 0.909 & 48.58 \\
+\midrule
+Multi-shot  & Pairwise    & 15/33 & 19/33 & \textbf{5,346.7}  & 645,696.5 & 3.669 & 11.734 & 1.771 & 51.27 \\
+Multi-shot  & SeqCounter  & 16/33 & 22/33 & 10,623.3 & 428,999.8 & 2.880 & 11.455 & 1.472 & 49.94 \\
+Multi-shot  & Binary      & 16/33 & 20/33 & 5,800.6  & 448,994.4 & 3.456 & 11.457 & 1.535 & 51.61 \\
+Multi-shot  & Commander   & 16/33 & 20/33 & 7,974.2  & 431,530.8 & 3.316 & 11.383 & 1.494 & 51.18 \\
+Multi-shot  & Product     & 16/33 & 21/33 & 6,566.7  & 428,863.8 & 3.438 & 11.585 & 1.629 & 51.39 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+From Table~\ref{tab:ass_amo_summary} and our benchmark logs, four key empirical conclusions emerge for \texttt{ASS-S-B}:
+
+\begin{enumerate}
+    \item \textbf{Substantial Clause Reduction from Linear AMO Encodings:} Although \texttt{pairwise} uses zero auxiliary variables (mean 5,416.7 variables in incremental mode), its quadratic $\mathcal{O}(k^2)$ AMO constraints inflate the average formula size to \textbf{655,829 clauses}---reaching \textbf{2,633,610 clauses} on \texttt{GEOM120b}. Replacing \texttt{pairwise} with any linear or log-linear AMO encoding eliminates over 200,000 clauses on average (\textbf{33.8\% reduction} for \texttt{product} at 433,950 clauses and \texttt{seqcounter} at 433,996 clauses). Notably, \texttt{product} matches the minimal clause count of \texttt{seqcounter} while introducing \textbf{38.2\% fewer total variables} (6,655.5 vs.\ 10,763.3).
+    \item \textbf{Incremental SAT Dramatically Cuts Encoding Overhead and Improves Incumbent Quality:} Under \texttt{multi-shot} search, repeatedly reconstructing the large \texttt{ASS-S-B} CNF formula consumes \textbf{2.88\,s--3.67\,s} on average (roughly 25\%--31\% of total runtime). Switching to \texttt{incremental} SAT reduces mean encoding time by \textbf{13$\times$--17$\times$} down to \textbf{0.20\,s--0.29\,s}, leaving significantly more of the 20\,s budget for CDCL search. Consequently, incremental mode runs \textbf{1.50$\times$--2.01$\times$ faster} on the 15 commonly solved instances (e.g., \texttt{commander} drops from 1.494\,s to 0.743\,s) and lowers the mean final upper bound across all 33 graphs from 49.94--51.61 down to \textbf{48.48--48.58}.
+    \item \textbf{Commander (Incremental) Performs Best Among \texttt{ASS-S-B} Variants:} Across all ten \texttt{ASS-S-B} configurations, \texttt{ASS-S-B (commander, incremental)} achieves the highest number of proven optima (\textbf{17/33}, being the only \texttt{ASS-S-B} variant to prove optimality on \texttt{GEOM110} in 18.13\,s), the lowest mean runtime (10.945\,s overall; 0.743\,s on the common 15), and the best average upper bound (48.48). In contrast, \texttt{pairwise (multi-shot)} is the weakest configuration (15/33 optimal), failing to prove \texttt{GEOM60b} within 20\,s ($UB = 42$) whereas all other nine \texttt{ASS-S-B} variants prove \texttt{GEOM60b} optimal at $UB = 41$ (fastest with \texttt{incremental binary} in 7.25\,s).
+    \item \textbf{Gap Between Finding Optimal Colorings and Proving UNSAT:} A striking observation in Table~\ref{tab:ass_amo_summary} is the gap between ``Opt'' and ``Match UB''. For instance, \texttt{incremental commander} discovers a valid coloring matching the exact known optimum on \textbf{24/33 instances}---including \texttt{GEOM50a} ($UB = 50$), \texttt{GEOM60a} ($UB = 50$), \texttt{GEOM70b}, \texttt{GEOM80a}, \texttt{GEOM90a}, \texttt{GEOM100}, and \texttt{GEOM120}---yet times out while attempting to prove unsatisfiability at $k = \chi_{\text{BCP}}(G) - 1$.
+\end{enumerate}
+
+Table~\ref{tab:ass_group_breakdown} further disaggregates incremental \texttt{ASS-S-B} performance across the nine \texttt{GEOM} groups. All five AMO variants achieve 100\% optimality on the sparse and small groups \texttt{GEOM[20-50]} (0.04\,s--0.07\,s), \texttt{GEOM[20b-50b]} (0.53\,s--0.80\,s), and \texttt{GEOM[60-90]} (1.70\,s--3.44\,s), as well as 3/4 on \texttt{GEOM[20a-50a]} (only \texttt{GEOM50a} times out on the final UNSAT proof at $k=49$). However, performance degrades sharply on dense graphs (\texttt{GEOM[60a-90a]}, \texttt{GEOM[100a-120a]}, \texttt{GEOM[100b-120b]}), where 0/10 instances are proved optimal within 20\,s regardless of the AMO encoding.
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Group-level breakdown of incremental \texttt{ASS-S-B} across the nine \texttt{GEOM} groups (proven optima / group size, with mean total runtime in seconds in parentheses).}
+\label{tab:ass_group_breakdown}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Instance Group} & \textbf{Pairwise} & \textbf{SeqCounter} & \textbf{Binary} & \textbf{Commander} & \textbf{Product} \\
+\midrule
+\texttt{GEOM[20-50]} (4)     & 4/4 (0.07\,s)  & 4/4 (0.04\,s)  & 4/4 (0.04\,s)  & 4/4 (0.04\,s)  & 4/4 (0.05\,s)  \\
+\texttt{GEOM[20a-50a]} (4)   & 3/4 (5.26\,s)  & 3/4 (5.30\,s)  & 3/4 (5.23\,s)  & 3/4 (5.29\,s)  & 3/4 (5.22\,s)  \\
+\texttt{GEOM[20b-50b]} (4)   & 4/4 (0.66\,s)  & 4/4 (0.80\,s)  & 4/4 (0.70\,s)  & 4/4 (0.76\,s)  & 4/4 (0.53\,s)  \\
+\texttt{GEOM[60-90]} (4)     & 4/4 (3.44\,s)  & 4/4 (2.22\,s)  & 4/4 (2.55\,s)  & 4/4 (1.70\,s)  & 4/4 (2.61\,s)  \\
+\texttt{GEOM[60a-90a]} (4)   & 0/4 (20.02\,s) & 0/4 (20.02\,s) & 0/4 (20.02\,s) & 0/4 (20.02\,s) & 0/4 (20.02\,s) \\
+\texttt{GEOM[60b-90b]} (4)   & 1/4 (18.26\,s) & 1/4 (18.35\,s) & 1/4 (16.83\,s) & 1/4 (17.88\,s) & 1/4 (19.50\,s) \\
+\texttt{GEOM[100-120]} (3)   & 0/3 (20.03\,s) & 0/3 (20.02\,s) & 0/3 (20.02\,s) & \textbf{1/3 (19.39\,s)} & 0/3 (20.02\,s) \\
+\texttt{GEOM[100a-120a]} (3) & 0/3 (20.06\,s) & 0/3 (20.04\,s) & 0/3 (20.04\,s) & 0/3 (20.04\,s) & 0/3 (20.04\,s) \\
+\texttt{GEOM[100b-120b]} (3) & 0/3 (20.07\,s) & 0/3 (20.05\,s) & 0/3 (20.05\,s) & 0/3 (20.05\,s) & 0/3 (20.04\,s) \\
+\midrule
+\textbf{Total (33)}          & \textbf{16/33} & \textbf{16/33} & \textbf{16/33} & \textbf{17/33} & \textbf{16/33} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Formula-Size Scaling and Structural Bottleneck of \texttt{ASS-S-B}.}
+Figure~\ref{fig:encoding_scaling} illustrates why changing the AMO encoding alone cannot close the gap between \texttt{ASS-S-B} and the partial-ordering encodings (\texttt{POP-S-B} and \texttt{POPH-S-B}). On the left panel, \texttt{ASS-S-B (pairwise)} and \texttt{POP-S-B} share the exact same primary variable count $k|V|$ (e.g., 14,880 variables on \texttt{GEOM120b}), while \texttt{ASS-S-B (seqcounter)} and \texttt{POPH-S-B} nearly double the variable count ($\approx 2k|V|$). On the right panel (logarithmic scale), however, the clause counts diverge by an order of magnitude:
+\begin{itemize}
+    \item Replacing \texttt{pairwise} with \texttt{seqcounter} shifts the \texttt{ASS-S-B} clause curve downward by roughly one-third (from 655.8k to 434.0k mean clauses across the 33 graphs), confirming the benefit of linear AMO encodings.
+    \item Nevertheless, because the bandwidth edge constraints~(11) grow as $\mathcal{O}(k |E| (2\bar{d} - 1))$, they still dominate total formula size on dense graphs: even with \texttt{seqcounter}, \texttt{ASS-S-B} generates \textbf{8.57$\times$ more clauses} on average than \texttt{POP-S-B} (434.0k vs.\ 50.6k), and \texttt{ASS-S-B (pairwise)} generates \textbf{12.96$\times$ more clauses} (655.8k vs.\ 50.6k). On the largest dense instance \texttt{GEOM120b} ($|V|=120, |E|=1491, H(G)=124$), \texttt{ASS-S-B (seqcounter)} still requires 1,762,650 clauses compared to just 199,764 clauses for \texttt{POP-S-B}.
+\end{itemize}
+
+\begin{figure}[pos=htbp]
+\centering
+\includegraphics[width=\textwidth]{encoding_scaling.pdf}
+\caption{SAT encoding-size scaling (mean number of variables and clauses on a log scale vs.\ vertex count $|V|$) comparing \texttt{ASS-S-B (pairwise)}, \texttt{ASS-S-B (seqcounter)}, \texttt{POP-S-B}, and \texttt{POPH-S-B} across the 33 \texttt{GEOM} instances.}
+\label{fig:encoding_scaling}
+\end{figure}
+
+Figure~\ref{fig:cactus_plot} presents the cactus (survival) plots across all solver families. In the left panel, all ten \texttt{ASS-S-B} curves rise together quickly on the easy sparse instances ($< 1$\,s) and plateau between 15 and 17 solved instances within 20\,s, with the incremental curves consistently sitting to the left of their multi-shot counterparts. Comparing the left and middle panels confirms the central thesis of \cite{Faber2024SAT}: eliminating the $\bar{d}$ factor in clause size enables \texttt{POP-S-B} and \texttt{POPH-S-B} to prove optimality on \textbf{26/33 instances} within 20\,s (for example, \texttt{POP-S-B incremental} proves \texttt{GEOM60a} optimal in 0.33\,s, whereas every \texttt{ASS-S-B} variant times out at 20\,s). Finally, Figure~\ref{fig:runtime_comparison} shows the overall runtime distribution across solving paradigms, where incremental SAT achieves the strongest overall profile (26/33 optimal with the lowest median runtime), outperforming multi-shot SAT (26/33 optimal, higher median due to re-encoding), OR-Tools CP-SAT (21/33), CPLEX CP (17/33), Gurobi ILP (14/33), and CPLEX MIP (10/33).
+
+\begin{figure}[pos=htbp]
+\centering
+\includegraphics[width=\textwidth]{cactus_plot.pdf}
+\caption{Cactus plot of optimally solved \texttt{GEOM} instances versus total runtime (log scale, 20\,s limit) across \texttt{ASS-S-B} variants (left), \texttt{POP-S-B}/\texttt{POPH-S-B} (middle), and ILP/CP baselines (right).}
+\label{fig:cactus_plot}
+\end{figure}
+
+\begin{figure}[pos=htbp]
+\centering
+\includegraphics[width=\textwidth]{runtime_comparison.pdf}
+\caption{Total runtime distribution (encoding plus solving, log scale) across solver paradigms on the 33 \texttt{GEOM} instances, annotated with the number of proven optima.}
+\label{fig:runtime_comparison}
+\end{figure}
+
+% [Thành viên 3 bổ sung thêm bảng chi tiết Table 3, Table 5 và phân tích sâu phần ILP (Gurobi/CPLEX) & CP (OR-Tools/CPLEX-CP) tại đây]
 
 \section{Conclusion}
-% [Cả 3 thành viên]
+% [Phần tổng kết của Thành viên 1; Thành viên 2 & 3 có thể bổ sung thêm kết luận phần POP/ILP/CP]
+In this study, we implemented and evaluated SAT encodings for the Bandwidth Coloring Problem on the 33 \texttt{GEOM} benchmark instances, reproducing and extending the framework of Faber, Jabrayilov, and Mutzel \cite{Faber2024SAT}. Focusing on the assignment-based encoding (\texttt{ASS-S-B}), our experimental results across five At-Most-One cardinality encodings and two solving modes demonstrate three main findings:
+\begin{enumerate}
+    \item Linear AMO encodings---particularly \texttt{commander}, \texttt{product}, and \texttt{seqcounter}---reduce average clause counts by up to 33.8\% relative to naive \texttt{pairwise} encoding, with \texttt{ASS-S-B (commander, incremental)} achieving the best \texttt{ASS-S-B} performance (17/33 proven optimal and 24/33 matching the known optimal upper bound within 20\,s).
+    \item Incremental SAT solving via unit-clause color tightening slashes \texttt{ASS-S-B} encoding overhead by more than an order of magnitude (from 2.88\,s--3.67\,s down to 0.20\,s--0.29\,s), speeding up solved instances by 1.5$\times$--2.0$\times$ and yielding tighter upper bounds across timeout instances.
+    \item Despite AMO optimizations, the $\mathcal{O}(k |E| (2\bar{d} - 1))$ bandwidth conflict clauses remain the dominant structural bottleneck of \texttt{ASS-S-B} on dense graphs, explaining why partial-ordering encodings (\texttt{POP-S-B} and \texttt{POPH-S-B}) require 8.6$\times$--13.0$\times$ fewer clauses and solve 26/33 instances to proven optimality under the same 20\,s time limit.
+\end{enumerate}
 
 \section*{Data Availability}
 All source code, benchmark instances (\texttt{GEOM}), experimental logs, and plotting scripts are publicly available at: \url{https://github.com/dxbang1383/BCP}.

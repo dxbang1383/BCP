@@ -3,13 +3,11 @@
 Benchmark runner for Bandwidth Coloring Problem (BCP) on the 33 GEOM instances.
 Usage examples:
     python3 scripts/run_benchmark.py --check-dataset
+    python3 scripts/run_benchmark.py --task ass --timeout 300
+    python3 scripts/run_benchmark.py --task pop --timeout 300
+    python3 scripts/run_benchmark.py --task baselines --timeout 300
+    python3 scripts/run_benchmark.py --task all --timeout 300
     python3 scripts/run_benchmark.py --method POP-S-B --mode incremental --limit 5
-    python3 scripts/run_benchmark.py --method ASS-S-B --mode multi-shot --amo seqcounter --limit 5
-    python3 scripts/run_benchmark.py --method all-baselines --timeout 20
-    python3 scripts/run_benchmark.py --method gurobi --timeout 20
-    python3 scripts/run_benchmark.py --method cplex-mip --timeout 20
-    python3 scripts/run_benchmark.py --method CP-SAT --timeout 20
-    python3 scripts/run_benchmark.py --method CPLEX-CP --timeout 20
 """
 import argparse
 import csv
@@ -31,6 +29,21 @@ from src.common.validator import validate_bcp_solution
 SAT_METHODS = ["ASS-S-B", "POP-S-B", "POPH-S-B"]
 ILP_METHODS = ["ASS-I-B", "POP-I-B", "POPH-I-B"]
 CP_METHODS = ["CP-SAT", "CPLEX-CP"]
+
+TASK_OUTPUT_FILES = {
+    "ass": "results/raw_logs/benchmark_ass.csv",
+    "pop": "results/raw_logs/benchmark_pop.csv",
+    "baselines": "results/raw_logs/benchmark_baselines.csv",
+}
+
+
+def get_task_for_method(method: str) -> str:
+    """Ánh xạ tên phương pháp về nhóm nhiệm vụ tương ứng ('ass', 'pop', hoặc 'baselines')."""
+    if method == "ASS-S-B":
+        return "ass"
+    if method in ("POP-S-B", "POPH-S-B"):
+        return "pop"
+    return "baselines"
 
 METHOD_CHOICES = (
     SAT_METHODS
@@ -74,20 +87,21 @@ def build_run_configs(args: argparse.Namespace) -> list[tuple[str, str, str, str
     """
     Trả về danh sách các bộ cấu hình (method, backend, mode, amo) cần chạy.
     """
-    modes = ["multi-shot", "incremental"] if args.mode == "all" else [args.mode]
-    amos = ["pairwise", "seqcounter", "binary", "commander", "product"] if args.amo == "all" else [args.amo]
-    ilp_backends = ["gurobi", "cplex-mip"] if args.ilp_backend == "all" else [args.ilp_backend]
+    all_modes = ["multi-shot", "incremental"]
+    all_amos = ["pairwise", "seqcounter", "binary", "commander", "product"]
+    all_ilp_backends = ["gurobi", "cplex-mip"]
 
-    m = args.method
-    m_lower = m.lower()
+    modes = all_modes if args.mode == "all" else [args.mode]
+    amos = all_amos if args.amo == "all" else [args.amo]
+    ilp_backends = all_ilp_backends if args.ilp_backend == "all" else [args.ilp_backend]
 
     configs: list[tuple[str, str, str, str]] = []
 
-    def _add_sat(sat_methods: list[str]) -> None:
+    def _add_sat(sat_methods: list[str], use_modes: list[str], use_amos: list[str]) -> None:
         for sm in sat_methods:
-            for mode in modes:
+            for mode in use_modes:
                 if sm == "ASS-S-B":
-                    for amo in amos:
+                    for amo in use_amos:
                         configs.append((sm, args.solver, mode, amo))
                 else:
                     configs.append((sm, args.solver, mode, "order"))
@@ -102,8 +116,22 @@ def build_run_configs(args: argparse.Namespace) -> list[tuple[str, str, str, str
             backend = "ortools" if cm == "CP-SAT" else "cplex-cp"
             configs.append((cm, backend, "exact", "none"))
 
+    # Nếu truyền --task (ass, pop, baselines, hoặc all), tự động lấy trọn bộ cấu hình của nhóm nhiệm vụ đó
+    if args.task:
+        if args.task in ("ass", "all"):
+            _add_sat(["ASS-S-B"], all_modes, all_amos)
+        if args.task in ("pop", "all"):
+            _add_sat(["POP-S-B", "POPH-S-B"], all_modes, all_amos)
+        if args.task in ("baselines", "all"):
+            _add_ilp(ILP_METHODS, all_ilp_backends)
+            _add_cp(CP_METHODS)
+        return configs
+
+    m = args.method
+    m_lower = m.lower()
+
     if m in SAT_METHODS:
-        _add_sat([m])
+        _add_sat([m], modes, amos)
     elif m in ILP_METHODS:
         _add_ilp([m], ilp_backends)
     elif m_lower == "cp-sat":
@@ -115,7 +143,7 @@ def build_run_configs(args: argparse.Namespace) -> list[tuple[str, str, str, str
     elif m_lower == "cplex-mip":
         _add_ilp(ILP_METHODS, ["cplex-mip"])
     elif m_lower == "all-sat":
-        _add_sat(SAT_METHODS)
+        _add_sat(SAT_METHODS, modes, amos)
     elif m_lower == "all-ilp":
         _add_ilp(ILP_METHODS, ilp_backends)
     elif m_lower == "all-cp":
@@ -124,7 +152,7 @@ def build_run_configs(args: argparse.Namespace) -> list[tuple[str, str, str, str
         _add_ilp(ILP_METHODS, ilp_backends)
         _add_cp(CP_METHODS)
     elif m_lower == "all":
-        _add_sat(SAT_METHODS)
+        _add_sat(SAT_METHODS, modes, amos)
         _add_ilp(ILP_METHODS, ilp_backends)
         _add_cp(CP_METHODS)
 
@@ -134,6 +162,24 @@ def build_run_configs(args: argparse.Namespace) -> list[tuple[str, str, str, str
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run BCP benchmarks on 33 GEOM instances.")
     parser.add_argument("--check-dataset", action="store_true", help="Verify all 33 GEOM instances and Greedy UB")
+    parser.add_argument(
+        "--task",
+        type=str,
+        default="",
+        choices=["", "ass", "pop", "baselines", "all"],
+        help=(
+            "Run full benchmark for a specific task group and automatically write to its own CSV: "
+            "ass (ASS-S-B -> benchmark_ass.csv), "
+            "pop (POP-S-B/POPH-S-B -> benchmark_pop.csv), "
+            "baselines (ILP/CP baselines -> benchmark_baselines.csv), "
+            "all (all 3 tasks into 3 separate CSV files)"
+        ),
+    )
+    parser.add_argument(
+        "--split-by-task",
+        action="store_true",
+        help="Automatically route output rows into separate per-task CSV files in results/raw_logs/",
+    )
     parser.add_argument(
         "--method",
         type=str,
@@ -181,9 +227,9 @@ def main() -> None:
         default="",
         help="Optional path to a single .col file or directory (default: data/GEOM)",
     )
-    parser.add_argument("--timeout", type=float, default=60.0, help="Timeout per instance in seconds")
+    parser.add_argument("--timeout", type=float, default=300.0, help="Timeout per instance in seconds (default: 60)")
     parser.add_argument("--limit", type=int, default=0, help="Max number of instances to run (0 = all 33)")
-    parser.add_argument("--out", type=str, default="results/raw_logs/benchmark.csv", help="Output CSV path")
+    parser.add_argument("--out", type=str, default="", help="Output CSV path (default: results/raw_logs/benchmark.csv, or per-task CSV when using --task / --split-by-task)")
     parser.add_argument("--overwrite", action="store_true", help="Overwrite output CSV instead of appending/updating")
     args = parser.parse_args()
 
@@ -221,10 +267,22 @@ def main() -> None:
     if need_cp:
         from src.exact_baselines.cp_solvers import CplexCPBCPSolver, OrToolsCPSatBCPSolver
 
-    out_path = ROOT_DIR / args.out
-    out_path.parent.mkdir(parents=True, exist_ok=True)
+    split_by_task = bool(args.split_by_task or args.task)
+    explicit_out = args.out.strip()
 
-    # Đọc dữ liệu cũ trong file CSV (nếu có và không bật --overwrite) để gộp/cập nhật chứ không ghi đè mất dữ liệu
+    def _resolve_out_path(method: str) -> Path:
+        # Nếu dùng --task (ass, pop, baselines) kèm --out tùy chỉnh thì ưu tiên --out;
+        # còn nếu không truyền --out (hoặc dùng --task all / --split-by-task) thì tách file theo từng nhiệm vụ.
+        if explicit_out and not (args.task == "all" or args.split_by_task):
+            p = Path(explicit_out)
+            return p if p.is_absolute() else ROOT_DIR / p
+        if split_by_task:
+            task_name = get_task_for_method(method)
+            return ROOT_DIR / TASK_OUTPUT_FILES[task_name]
+        p = Path(explicit_out or "results/raw_logs/benchmark.csv")
+        return p if p.is_absolute() else ROOT_DIR / p
+
+    # Đọc dữ liệu cũ trong từng file CSV đích (nếu có và không bật --overwrite) để gộp/cập nhật chứ không ghi đè mất dữ liệu
     def _row_key(r: dict) -> tuple:
         return (
             str(r.get("instance", "")),
@@ -234,30 +292,44 @@ def main() -> None:
             str(r.get("amo_type", "")),
         )
 
-    records_by_key: dict[tuple, dict] = {}
-    fieldnames: list[str] = []
-    if out_path.exists() and not args.overwrite:
-        with out_path.open("r", newline="", encoding="utf-8") as f_in:
-            reader = csv.DictReader(f_in)
-            if reader.fieldnames:
-                fieldnames = list(reader.fieldnames)
-            for existing_row in reader:
-                records_by_key[_row_key(existing_row)] = existing_row
+    records_by_file: dict[Path, dict[tuple, dict]] = {}
+    fieldnames_by_file: dict[Path, list[str]] = {}
+    updated_counts_by_file: dict[Path, int] = {}
 
-    def _save_all() -> None:
-        if not records_by_key:
+    def _ensure_file_loaded(target_path: Path) -> None:
+        if target_path in records_by_file:
             return
-        cols = fieldnames if fieldnames else list(next(iter(records_by_key.values())).keys())
-        with out_path.open("w", newline="", encoding="utf-8") as f_out:
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        records: dict[tuple, dict] = {}
+        cols: list[str] = []
+        if target_path.exists() and not args.overwrite:
+            with target_path.open("r", newline="", encoding="utf-8") as f_in:
+                reader = csv.DictReader(f_in)
+                if reader.fieldnames:
+                    cols = list(reader.fieldnames)
+                for existing_row in reader:
+                    records[_row_key(existing_row)] = existing_row
+        records_by_file[target_path] = records
+        fieldnames_by_file[target_path] = cols
+        updated_counts_by_file[target_path] = 0
+
+    def _save_file(target_path: Path) -> None:
+        records = records_by_file[target_path]
+        if not records:
+            return
+        cols = fieldnames_by_file[target_path] or list(next(iter(records.values())).keys())
+        with target_path.open("w", newline="", encoding="utf-8") as f_out:
             writer = csv.DictWriter(f_out, fieldnames=cols)
             writer.writeheader()
-            writer.writerows(records_by_key.values())
+            writer.writerows(records.values())
 
-    new_count = 0
     total_runs = len(configs) * len(files)
     run_idx = 0
 
     for method, backend, mode, amo in configs:
+        target_path = _resolve_out_path(method)
+        _ensure_file_loaded(target_path)
+
         for fpath in files:
             run_idx += 1
             g = load_geom_instance(fpath)
@@ -287,19 +359,21 @@ def main() -> None:
 
             res, _ = runner.solve(g)
             row = res.to_dict()
-            if not fieldnames:
-                fieldnames = list(row.keys())
-            records_by_key[_row_key(row)] = row
-            new_count += 1
-            _save_all()
+            if not fieldnames_by_file[target_path]:
+                fieldnames_by_file[target_path] = list(row.keys())
+            records_by_file[target_path][_row_key(row)] = row
+            updated_counts_by_file[target_path] += 1
+            _save_file(target_path)
 
             print(
                 f"[{run_idx}/{total_runs}] [{res.method} | {res.solver_backend} | {res.mode} | amo={res.amo_type}] "
                 f"{res.instance:<10} UB={res.best_ub} (Optimal={res.solved_optimal}) "
-                f"Vars={res.n_vars} Clauses={res.n_clauses} Time={res.total_time_sec:.3f}s"
+                f"Vars={res.n_vars} Clauses={res.n_clauses} Time={res.total_time_sec:.3f}s -> {target_path.name}"
             )
 
-    print(f"Updated {new_count} records (Total in file: {len(records_by_key)}) -> {out_path}")
+    for target_path, updated_count in updated_counts_by_file.items():
+        total_in_file = len(records_by_file[target_path])
+        print(f"Updated {updated_count} records (Total in file: {total_in_file}) -> {target_path}")
 
 
 if __name__ == "__main__":

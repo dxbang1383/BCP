@@ -36,6 +36,30 @@ def extract_pop_coloring(
     return coloring
 
 
+def _pop_search_worker(
+    solver_instance: "PopSatBCPSolver",
+    graph: BCPGraph,
+    time_budget_seconds: float,
+    lb: int,
+    init_ub: int,
+    best_coloring: Dict[int, int],
+    conn,
+) -> None:
+    """Top-level worker function so multiprocessing works with both 'fork' (Linux/macOS) and 'spawn' (Windows)."""
+    def _send(c_lb, c_ub, c_col, c_nv, c_nc, c_et, c_st, done):
+        try:
+            conn.send((c_lb, c_ub, c_col, c_nv, c_nc, c_et, c_st, done))
+        except Exception:
+            pass
+
+    try:
+        worker_t0 = time.perf_counter()
+        solver_instance.timeout = max(0.0, time_budget_seconds)
+        solver_instance._run_search(graph, worker_t0, lb, init_ub, best_coloring, _send)
+    finally:
+        conn.close()
+
+
 class PopSatBCPSolver(BaseBCPSolver):
     """
     Bộ giải SAT cho bài toán BCP dựa trên mã hóa thứ tự Order / Partial-Ordering.
@@ -165,22 +189,15 @@ class PopSatBCPSolver(BaseBCPSolver):
         solve_time = 0.0
         n_vars, n_clauses = 0, 0
 
-        ctx = mp.get_context("fork")
+        start_method = "fork" if "fork" in mp.get_all_start_methods() else "spawn"
+        ctx = mp.get_context(start_method)
         parent_conn, child_conn = ctx.Pipe(duplex=False)
 
-        def _worker(conn):
-            def _send(c_lb, c_ub, c_col, c_nv, c_nc, c_et, c_st, done):
-                try:
-                    conn.send((c_lb, c_ub, c_col, c_nv, c_nc, c_et, c_st, done))
-                except Exception:
-                    pass
-
-            try:
-                self._run_search(graph, t0, lb, init_ub, best_coloring, _send)
-            finally:
-                conn.close()
-
-        proc = ctx.Process(target=_worker, args=(child_conn,))
+        remaining_budget = max(0.0, self.timeout - (time.perf_counter() - t0))
+        proc = ctx.Process(
+            target=_pop_search_worker,
+            args=(self, graph, remaining_budget, lb, init_ub, best_coloring, child_conn),
+        )
         proc.start()
         child_conn.close()
 

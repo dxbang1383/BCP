@@ -62,7 +62,7 @@ def decode_vertex_colors_from_sat_model(
 def execute_search_worker_process(
     solver_instance: "AssignmentBasedSatSolver",
     graph: BCPGraph,
-    start_time: float,
+    time_budget_seconds: float,
     lower_bound: int,
     initial_upper_bound: int,
     initial_coloring: Dict[int, int],
@@ -70,9 +70,11 @@ def execute_search_worker_process(
 ) -> None:
     """
     Hàm chạy trong tiến trình con (subprocess) để thực hiện vòng lặp giải SAT.
-    Mỗi khi tìm được kết quả tốt hơn, hàm gửi ngay dữ liệu qua đường ống `child_connection`
-    về tiến trình chính. Nhờ vậy, nếu hết giờ (`timeout`), tiến trình chính có thể dừng
-    tiến trình con ngay lập tức mà vẫn giữ được nghiệm tốt nhất đã tìm thấy.
+    Hỗ trợ cả chế độ `fork` (Linux/macOS) lẫn `spawn` (Windows):
+    - Đặt ở cấp module (top-level) để Windows có thể pickle được khi `spawn`.
+    - Khởi tạo mốc `worker_start_time = time.perf_counter()` ngay trong tiến trình con
+      thay vì truyền mốc đồng hồ từ tiến trình cha (vì tiến trình `spawn` trên Windows có gốc
+      đồng hồ `perf_counter()` riêng).
     """
 
     def send_progress_update(
@@ -102,9 +104,11 @@ def execute_search_worker_process(
             pass
 
     try:
+        worker_start_time = time.perf_counter()
+        solver_instance.timeout = max(0.0, time_budget_seconds)
         solver_instance.run_descending_linear_search(
             graph=graph,
-            start_time=start_time,
+            start_time=worker_start_time,
             initial_lower_bound=lower_bound,
             initial_upper_bound=initial_upper_bound,
             initial_coloring=initial_coloring,
@@ -401,16 +405,19 @@ class AssignmentBasedSatSolver(BaseBCPSolver):
         number_of_variables = 0
         number_of_clauses = 0
 
-        # Bước 2: Chạy vòng lặp tìm kiếm trong tiến trình con để đảm bảo dừng đúng giờ (hard timeout)
-        process_context = multiprocessing.get_context("fork")
+        # Bước 2: Chạy vòng lặp tìm kiếm trong tiến trình con để đảm bảo dừng đúng giờ (hard timeout).
+        # Tự động chọn "fork" trên Linux/macOS và chuyển sang "spawn" trên Windows.
+        start_method = "fork" if "fork" in multiprocessing.get_all_start_methods() else "spawn"
+        process_context = multiprocessing.get_context(start_method)
         parent_connection, child_connection = process_context.Pipe(duplex=False)
 
+        remaining_budget_seconds = max(0.0, self.timeout - (time.perf_counter() - start_time))
         worker_process = process_context.Process(
             target=execute_search_worker_process,
             args=(
                 self,
                 graph,
-                start_time,
+                remaining_budget_seconds,
                 lower_bound,
                 initial_upper_bound,
                 best_coloring,

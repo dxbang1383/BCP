@@ -82,7 +82,7 @@ def encode_at_most_one_pairwise(variable_list: List[int]) -> List[List[int]]:
     for i in range(n):
         for j in range(i + 1, n):
             # Không cho phép cả hai biến cùng nhận giá trị True
-            clauses.append([-i, -j])
+            clauses.append([-variable_list[i], -variable_list[j]])
 
     return clauses
 

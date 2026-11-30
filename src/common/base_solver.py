@@ -14,10 +14,10 @@ class SolverResult:
     n_vertices: int
     n_edges: int
     avg_weight: float
-    method: str           # e.g., "ASS-S-B", "POP-S-B", "POPH-S-B", "ASS-I-B", "POP-I-B", "CP-SAT"
-    mode: str             # e.g., "multi-shot", "incremental", "exact"
-    solver_backend: str   # e.g., "cadical153", "glucose4", "kissat", "gurobi", "cplex-mip", "ortools"
-    amo_type: str         # e.g., "seqcounter", "pairwise", "binary", "commander", "product", "none"
+    method: str           # "ASS-S-B", "POP-S-B", "POPH-S-B", "ASS-I-B", "POP-I-B", "CP-SAT"
+    mode: str             # "multi-shot", "incremental", "exact"
+    solver_backend: str   # "cadical153", "glucose4", "kissat", "gurobi", "cplex-mip", "ortools"
+    amo_type: str         # "seqcounter", "pairwise", "binary", "commander", "product", "none"
     n_vars: int
     n_clauses: int
     init_ub: int
@@ -33,8 +33,6 @@ class SolverResult:
 
 
 class BaseBCPSolver(ABC):
-    """Abstract base class that all Member 1, Member 2, and Member 3 solvers inherit from."""
-
     def __init__(self, timeout: float = 3600.0):
         self.timeout = timeout
 

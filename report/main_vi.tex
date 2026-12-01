@@ -1,0 +1,454 @@
+% Template Báo cáo BTL số 2 theo chuẩn nhà xuất bản Elsevier (cas-sc) - Bản Tiếng Việt
+\makeatletter
+\@namedef{ver@stfloats.sty}{2017/03/27}
+\makeatother
+\documentclass[a4paper,fleqn]{cas-sc}
+\usepackage[numbers]{natbib}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\graphicspath{{../results/figures/}{results/figures/}{figures/}}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\renewcommand{\rmdefault}{cmr}
+\renewcommand{\sfdefault}{cmss}
+\renewcommand{\ttdefault}{cmtt}
+
+\begin{document}
+\let\WriteBookmarks\relax
+\def\floatpagepagefraction{1}
+\def\textpagefraction{.001}
+
+\shorttitle{Mã hóa SAT cho Bài toán Tô màu Băng thông trên Bộ dữ liệu GEOM}
+\shortauthors{Đỗ Xuân Bằng, Tô Đức Anh, Trần Đức Diễn}
+
+\title [mode = title]{Các Phương pháp Mã hóa SAT cho Bài toán Tô màu Băng thông (Bandwidth Coloring Problem)}
+
+\author{{Đỗ Xuân Bằng}}
+\author{{Tô Đức Anh}}
+\author{{Trần Đức Diễn}}
+\affiliation[1]{organization={Khoa Công nghệ Thông tin, Trường Đại học Công nghệ, Đại học Quốc gia Hà Nội, 144 Xuân Thủy, Cầu Giấy, Hà Nội, Việt Nam}}
+
+\begin{abstract}
+Trong báo cáo này, chúng tôi nghiên cứu và đánh giá các phương pháp mã hóa Thỏa mãn Mệnh đề Logic (Boolean Satisfiability --- SAT) cho Bài toán Tô màu Băng thông (Bandwidth Coloring Problem --- BCP) trên bộ dữ liệu chuẩn gồm 33 đồ thị hình học (\texttt{GEOM}). Cụ thể, chúng tôi cài đặt và so sánh phương pháp mã hóa dựa trên phép gán / từng cặp (\texttt{ASS-S-B}) kết hợp với các ràng buộc lực lượng Nhiều-nhất-một (At-Most-One --- AMO: Pairwise, Sequential Counter, Binary, Commander và Product thông qua thư viện PySAT) với các phương pháp mã hóa dựa trên thứ tự từng phần / thứ tự (\texttt{POP-S-B} và \texttt{POPH-S-B}) được đề xuất bởi Faber, Jabrayilov và Mutzel (SAT 2024). Cả hai chiến lược giải SAT nhiều lần độc lập (Multi-shot SAT) và giải SAT tăng trưởng (Incremental SAT) đều được khảo sát và đối sánh với các mô hình giải chính xác bằng Quy hoạch Tuyến tính Nguyên (ILP: Gurobi, CPLEX MIP) và Lập trình Ràng buộc (CP: CPLEX CP, OR-Tools CP-SAT).
+\end{abstract}
+
+\begin{keywords}
+Bài toán Tô màu Băng thông \sep Mã hóa SAT \sep Mã hóa Thứ tự \sep Mã hóa Từng cặp \sep Incremental SAT \sep Bộ dữ liệu GEOM
+\end{keywords}
+
+\maketitle
+
+\section{Giới thiệu (Introduction)}
+% [Thành viên 1 phụ trách]
+Bài toán Tô màu Đồ thị (Graph Coloring Problem --- GCP) là một trong những bài toán NP-khó nền tảng nhất trong tối ưu tổ hợp và khoa học máy tính lý thuyết. Cho một đồ thị vô hướng $G = (V, E)$, bài toán GCP yêu cầu gán các số nguyên dương (gọi là \emph{màu}) cho các đỉnh sao cho không có hai đỉnh kề nhau nào có cùng màu, đồng thời cực tiểu hóa tổng số màu được sử dụng. Trong nhiều ứng dụng thực tế---nổi bật nhất là bài toán phân bổ tần số trong mạng thông tin vô tuyến \cite{Dias2021BMCP}, cấp phát thanh ghi và lập lịch thời khóa biểu---các thực thể kề nhau không chỉ đòi hỏi nhãn khác nhau mà còn cần một khoảng cách đủ lớn giữa các giá trị được gán để ngăn chặn nhiễu tín hiệu. Sự tổng quát hóa tự nhiên này dẫn đến \emph{Bài toán Tô màu Băng thông} (Bandwidth Coloring Problem --- BCP).
+
+Trong bài toán BCP, mỗi cạnh $e = \{u, v\} \in E$ được gắn với một trọng số nguyên dương $d(e) \in \mathbb{N}^+$ biểu thị khoảng cách tối thiểu bắt buộc giữa hai màu được gán cho hai đầu mút $u$ và $v$. Một phép tô màu $c: V \to \mathbb{N}^+$ là hợp lệ nếu $|c(u) - c(v)| \ge d(\{u, v\})$ thỏa mãn với mọi $\{u, v\} \in E$, và mục tiêu là cực tiểu hóa màu lớn nhất được gán $\max_{v \in V} c(v)$ (thường gọi là \emph{độ trải màu} hay \emph{span}). Do sự hiện diện của các ràng buộc khoảng cách không đồng nhất, các phép rút gọn đồ thị và kỹ thuật phá vỡ đối xứng tiêu chuẩn của GCP (chẳng hạn như hoán vị nhãn màu tùy ý hoặc tô màu trước cho một clique) không còn áp dụng trực tiếp được nữa, khiến BCP trở thành một bài toán đầy thách thức về mặt tính toán ngay cả trên các đồ thị cỡ trung bình từ 60 đến 120 đỉnh.
+
+Gần đây, Faber, Jabrayilov và Mutzel \cite{Faber2024SAT} đã xem xét lại các phương pháp mã hóa SAT cho bài toán tô màu đồ thị và tổng quát hóa phương pháp mã hóa thứ tự từng phần (partial-ordering / order encoding) sang bài toán BCP. Trong dự án này, chúng tôi thực hiện một nghiên cứu thực nghiệm chuyên sâu về các phương pháp mã hóa SAT cho BCP trên bộ dữ liệu chuẩn gồm 33 đồ thị hình học (\texttt{GEOM}) do Michael Trick giới thiệu. Các đóng góp chính của chúng tôi bao gồm:
+\begin{enumerate}
+    \item Cài đặt phương pháp mã hóa SAT dựa trên phép gán cổ điển (\texttt{ASS-S-B}) và đánh giá có hệ thống 5 phương pháp mã hóa lực lượng Nhiều-nhất-một (AMO): Pairwise, Sequential Counter \cite{Sinz2005Card}, Binary, Commander \cite{Klieber2007Commander} và 2D Product \cite{Chen2010Product}.
+    \item Cài đặt các phương pháp mã hóa SAT dựa trên thứ tự từng phần (\texttt{POP-S-B} và biến thể lai \texttt{POPH-S-B}), đồng thời so sánh thuật toán tìm kiếm tuyến tính giảm dần dưới cả hai chiến lược \emph{Multi-shot SAT} và \emph{Incremental SAT}.
+    \item Đối sánh các phương pháp SAT với các phương pháp giải chính xác cơ sở bằng Quy hoạch Tuyến tính Nguyên (\texttt{ASS-I-B}, \texttt{POP-I-B}, \texttt{POPH-I-B} trên Gurobi và CPLEX MIP) và Lập trình Ràng buộc (OR-Tools CP-SAT và CPLEX CP Optimizer) trên toàn bộ 33 đồ thị \texttt{GEOM}.
+\end{enumerate}
+
+\section{Cơ sở Lý thuyết và Phát biểu Bài toán (Preliminaries and Problem Definition)}
+% [Thành viên 1 phụ trách: Định nghĩa BCP, cận trên tham lam H(G)]
+Cho $G = (V, E)$ là một đồ thị đơn vô hướng với tập đỉnh $V = V(G)$ ($n = |V|$), tập cạnh $E = E(G)$ ($m = |E|$), và hàm khoảng cách cạnh $d: E \to \mathbb{N}^+$. Ta ký hiệu trọng số cạnh trung bình của $G$ là $\bar{d} = \frac{1}{|E|} \sum_{e \in E} d(e)$. Lưu ý rằng trong các file dữ liệu chuẩn DIMACS \texttt{GEOM}, các cạnh khuyên (self-loops) dạng $e = \{u, u\}$ quy định số lượng màu yêu cầu tại đỉnh cho Bài toán Đa tô màu Băng thông (BMCP); theo đúng quy ước của Faber và cộng sự \cite{Faber2024SAT} cùng Dias và cộng sự \cite{Dias2021BMCP}, các cạnh khuyên này được lược bỏ trong bài toán BCP chuẩn.
+
+\textbf{Định nghĩa Hình thức (Bài toán Tô màu Băng thông --- BCP).} Cho đồ thị $G = (V, E)$ và trọng số cạnh $d: E \to \mathbb{N}^+$, tìm một phép tô màu đỉnh $c: V \to \{1, 2, \dots, H\}$ thỏa mãn ràng buộc băng thông:
+\begin{equation}
+    |c(u) - c(v)| \ge d(\{u, v\}) \quad \forall \{u, v\} \in E,
+\end{equation}
+sao cho nhãn màu lớn nhất được sử dụng, $z_{\max} = \max_{v \in V} c(v)$, đạt giá trị nhỏ nhất. Khi $d(e) = 1$ với mọi $e \in E$, bài toán BCP suy biến về bài toán Tô màu Đồ thị cổ điển (GCP).
+
+\textbf{Cận dưới ban đầu $L(G)$ và Cận trên tham lam $H(G)$.} Vì SAT là bài toán quyết định, việc giải bài toán tối ưu đòi hỏi giải một chuỗi các truy vấn quyết định khả năng tô bằng $k$ màu ($z_{\max} \le k$). Để giới hạn khoảng tìm kiếm $[L(G), H(G)]$:
+\begin{itemize}
+    \item \emph{Cận dưới $L(G)$:} Với mọi cạnh $e = \{u, v\} \in E$, để thỏa mãn $|c(u) - c(v)| \ge d(e)$ với các nhãn màu bắt đầu từ $1$ thì $\max(c(u), c(v)) \ge d(e) + 1$. Do đó, $L(G) = \max_{e \in E} (d(e) + 1)$ nếu $E \neq \emptyset$ (và bằng $1$ trong trường hợp ngược lại).
+    \item \emph{Cận trên tham lam $H(G)$:} Theo Mục 4.1 của \cite{Faber2024SAT}, chúng tôi tính một phép tô màu hợp lệ ban đầu bằng thuật toán tham lam DSatur có xét đến băng thông. Các đỉnh chưa được tô màu được ưu tiên theo bậc và độ bão hòa; mỗi đỉnh $v$ được chọn sẽ được gán màu nguyên dương nhỏ nhất $c(v) \ge 1$ nằm ngoài các khoảng màu bị cấm $\bigcup_{w \in N(v), \text{colored}} (c(w) - d(v, w), c(w) + d(v, w))$. Giá trị màu lớn nhất thu được xác định cận trên ban đầu $H(G)$.
+\end{itemize}
+
+\textbf{Cấu trúc Bộ dữ liệu chuẩn GEOM.} 33 đồ thị \texttt{GEOM} được chia thành 9 nhóm cấu trúc theo Bảng~3 của \cite{Faber2024SAT}: nhóm đồ thị thưa (\texttt{GEOM20}--\texttt{GEOM120}), nhóm mật độ trung bình (hậu tố \texttt{a}), và nhóm mật độ dày (hậu tố \texttt{b}). Bảng~\ref{tab:geom_groups} tóm tắt số lượng đồ thị, kích thước, trọng số cạnh trung bình và cận trên tham lam $H(G)$ ban đầu tính được trên bộ dữ liệu của chúng tôi.
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Tóm tắt 33 đồ thị chuẩn \texttt{GEOM} được chia thành 9 nhóm theo Bảng~3 của \cite{Faber2024SAT}.}
+\label{tab:geom_groups}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Nhóm Instance} & \textbf{Số lượng (\#)} & \textbf{Khoảng $|V|$} & \textbf{Khoảng $|E|$} & \textbf{Trung bình $\bar{d}$} & \textbf{Trung bình $H(G)$} \\
+\midrule
+\texttt{GEOM[20-50]}     & 4 & 20--50   & 20--127    & 5.39 & 32.50 \\
+\texttt{GEOM[20a-50a]}   & 4 & 20--50   & 37--238    & 5.41 & 42.75 \\
+\texttt{GEOM[20b-50b]}   & 4 & 20--50   & 32--249    & 4.73 & 35.25 \\
+\texttt{GEOM[60-90]}     & 4 & 60--90   & 185--441   & 5.28 & 48.00 \\
+\texttt{GEOM[60a-90a]}   & 4 & 60--90   & 339--789   & 5.42 & 74.00 \\
+\texttt{GEOM[60b-90b]}   & 4 & 60--90   & 366--860   & 5.16 & 87.50 \\
+\texttt{GEOM[100-120]}   & 3 & 100--120 & 547--773   & 5.29 & 68.00 \\
+\texttt{GEOM[100a-120a]} & 3 & 100--120 & 992--1434  & 5.37 & 104.00 \\
+\texttt{GEOM[100b-120b]} & 3 & 100--120 & 1050--1491 & 5.23 & 122.67 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Các Phương pháp Mã hóa SAT và Chiến lược Giải cho BCP}
+\subsection{Mã hóa dựa trên Gán màu (\texttt{ASS-S-B}) và các Biến thể AMO}
+% [Thành viên 1 phụ trách: Công thức (8a), (9a)-(9d), (11) và 5 biến thể AMO trong PySAT]
+Để quyết định xem một đồ thị $G = (V, E)$ có tồn tại phép tô màu băng thông hợp lệ với span tối đa là $k$ ($1 \le k \le H(G)$) hay không, phương pháp mã hóa SAT dựa trên phép gán (\texttt{ASS-S-B}) đưa vào biến Boolean $x_{v, i} \in \{\text{True}, \text{False}\}$ cho mỗi đỉnh $v \in V$ và mỗi màu $i \in \{1, \dots, k\}$, trong đó $x_{v, i} = \text{True}$ khi và chỉ khi đỉnh $v$ được gán màu $i$.
+
+Thứ nhất, mỗi đỉnh phải nhận \emph{ít nhất một} màu (At-Least-One --- ALO):
+\begin{equation}
+    \bigvee_{i=1}^{k} x_{v, i} \quad \forall v \in V. \tag{8a}
+\end{equation}
+
+Thứ hai, mặc dù không bắt buộc tuyệt đối về mặt tính đúng đắn, việc ép mỗi đỉnh nhận \emph{nhiều nhất một} màu (At-Most-One --- AMO) giúp cắt tỉa các phép gán đa màu dư thừa khỏi không gian tìm kiếm. Trong mô hình cơ sở của Faber và cộng sự \cite{Faber2024SAT}, bộ mã hóa Bộ đếm Tuần tự (Sequential Counter) của Sinz \cite{Sinz2005Card} được sử dụng, đưa thêm $k - 1$ biến phụ tổng riêng phần $s_{v, i}$ ($i = 1, \dots, k - 1$) và $3k - 4$ mệnh đề cho mỗi đỉnh:
+\begin{align}
+    \neg x_{v, i} \lor s_{v, i} &\quad \forall v \in V, i = 1, \dots, k - 1, \tag{9a} \\
+    \neg s_{v, i-1} \lor s_{v, i} &\quad \forall v \in V, i = 2, \dots, k - 1, \tag{9b} \\
+    \neg x_{v, i} \lor \neg s_{v, i-1} &\quad \forall v \in V, i = 2, \dots, k - 1, \tag{9c} \\
+    \neg x_{v, k} \lor \neg s_{v, k-1} &\quad \forall v \in V. \tag{9d}
+\end{align}
+
+Ngoài Sequential Counter, chúng tôi cài đặt và so sánh 5 phương pháp mã hóa AMO trên $k$ literal $\{x_{v,1}, \dots, x_{v,k}\}$ của mỗi đỉnh $v \in V$:
+\begin{enumerate}
+    \item \textbf{Pairwise (Nhị thức / Từng cặp):} Trực tiếp cấm mọi cặp màu $(\neg x_{v, i} \lor \neg x_{v, j})$ với $1 \le i < j \le k$, tốn $0$ biến phụ và $\binom{k}{2} = \mathcal{O}(k^2)$ mệnh đề trên mỗi đỉnh.
+    \item \textbf{Sequential Counter (SeqCounter):} Các công thức (9a)--(9d), tốn $k - 1$ biến phụ và $3k - 4 = \mathcal{O}(k)$ mệnh đề trên mỗi đỉnh.
+    \item \textbf{Binary (Bitwise / Nhị phân):} Đưa vào $B = \lceil \log_2 k \rceil$ biến bit phụ cho mỗi đỉnh và liên kết mỗi $x_{v, i}$ với biểu diễn nhị phân của $i - 1$, tạo ra $\lceil \log_2 k \rceil$ biến phụ và $k \lceil \log_2 k \rceil = \mathcal{O}(k \log k)$ mệnh đề 2-literal cho mỗi đỉnh.
+    \item \textbf{Commander \cite{Klieber2007Commander}:} Phân hoạch đệ quy danh sách literal thành các nhóm kích thước $g = 3$, áp dụng AMO từng cặp cục bộ trong mỗi nhóm và tạo một biến chỉ huy (commander) truyền lên tầng phân cấp tiếp theo ($\approx k/2$ biến phụ và $\approx 3.5k = \mathcal{O}(k)$ mệnh đề mỗi đỉnh).
+    \item \textbf{2D Product \cite{Chen2010Product}:} Xếp $k$ literal vào một lưới hai chiều $p \times q$ ($p = \lceil \sqrt{k} \rceil, q = \lceil k/p \rceil$) với các biến chỉ thị hàng $u_1, \dots, u_p$ và chỉ thị cột $v_1, \dots, v_q$, áp dụng AMO từng cặp riêng biệt trên tập hàng và tập cột ($p + q = \mathcal{O}(\sqrt{k})$ biến phụ và $2k + \binom{p}{2} + \binom{q}{2} = \mathcal{O}(k)$ mệnh đề mỗi đỉnh).
+\end{enumerate}
+
+Bảng~\ref{tab:amo_complexity} đối chiếu độ phức tạp lý thuyết về số biến và số mệnh đề của 5 phương pháp mã hóa AMO trên mỗi đỉnh với $k$ màu.
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Độ phức tạp lý thuyết trên mỗi đỉnh của 5 phương pháp mã hóa At-Most-One (AMO) trên $k$ biến màu trong \texttt{ASS-S-B}.}
+\label{tab:amo_complexity}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Phương pháp AMO} & \textbf{Số biến phụ} & \textbf{Số mệnh đề / đỉnh} & \textbf{Độ phức tạp mệnh đề} \\
+\midrule
+Pairwise (Binomial) & $0$ & $\binom{k}{2} = k(k-1)/2$ & $\mathcal{O}(k^2)$ \\
+Sequential Counter \cite{Sinz2005Card} & $k - 1$ & $3k - 4$ & $\mathcal{O}(k)$ \\
+Binary (Bitwise) & $\lceil \log_2 k \rceil$ & $k \lceil \log_2 k \rceil$ & $\mathcal{O}(k \log k)$ \\
+Commander ($g = 3$) \cite{Klieber2007Commander} & $\approx k/2$ & $\approx 3.5k$ & $\mathcal{O}(k)$ \\
+2D Product \cite{Chen2010Product} & $\lceil \sqrt{k} \rceil + \lceil k / \lceil \sqrt{k} \rceil \rceil$ & $2k + \binom{p}{2} + \binom{q}{2}$ & $\mathcal{O}(k)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Thứ ba, để đảm bảo ràng buộc khoảng cách băng thông $|c(u) - c(v)| \ge d(e)$ trên mỗi cạnh $e = \{u, v\} \in E$, mọi cặp màu $(i, j)$ có $|i - j| < d(e)$ không được phép gán đồng thời cho $u$ và $v$:
+\begin{equation}
+    \neg x_{u, i} \lor \neg x_{v, j} \quad \forall e = \{u, v\} \in E, \forall i, j \in \{1, \dots, k\} \text{ với } |i - j| < d(e). \tag{11}
+\end{equation}
+Theo Bổ đề 1 (Lemma 1) của \cite{Faber2024SAT}, số mệnh đề cạnh trong (11) là $\sum_{e \in E} \big(k(2d(e) - 1) - (d(e)^2 - d(e))\big) = \mathcal{O}(k \cdot |E| \cdot (2\bar{d} - 1))$, tăng tuyến tính theo cả ngưỡng màu $k$ lẫn trọng số cạnh trung bình $\bar{d}$. Trong cài đặt của chúng tôi (\texttt{src/sat\_pairwise/}), cả hai chế độ tìm kiếm giảm dần Multi-shot và Incremental đều được cung cấp cho \texttt{ASS-S-B}; ở chế độ Incremental, công thức CNF chỉ được xây dựng 1 lần tại $H(G)$ và được siết chặt dần xuống ngưỡng $k$ bằng cách thêm các mệnh đề đơn $\neg x_{v, c}$ cho mọi $v \in V$ và các màu bị cấm $c \in \{k+1, \dots, UB_{\text{prev}}\}$.
+
+\subsection{Mã hóa dựa trên Thứ tự từng phần / Thứ tự (\texttt{POP-S-B} và \texttt{POPH-S-B})}
+% [Thành viên 2 phụ trách: Công thức (12a), (12b), (16a)-(16e), (19), (20)]
+Một nút thắt cổ chai lớn của mã hóa dựa trên phép gán \texttt{ASS-S-B} trên Bài toán Tô màu Băng thông là số lượng mệnh đề xung đột cạnh trong Công thức~(11) tăng tỷ lệ thuận với trọng số cạnh trung bình $\bar{d}$, lên tới $\mathcal{O}(k \cdot |E| \cdot (2\bar{d} - 1))$. Để khắc phục hạn chế này, Faber và cộng sự~\cite{Faber2024SAT} đã mở rộng phương pháp mã hóa thứ tự từng phần (hay \emph{order encoding})~\cite{Tamura2009Order,Jabrayilov2018POP} sang bài toán BCP, tạo ra một biểu diễn gọn nhẹ có kích thước hoàn toàn độc lập với $\bar{d}$.
+
+\paragraph{Mã hóa SAT Thứ tự từng phần thuần túy (\texttt{POP-S-B}).}
+Thay vì mã hóa trực tiếp quan hệ bằng nhau $c(v) = i$, mô hình thứ tự từng phần đưa vào một biến Boolean $y_{v, i} \in \{\text{True}, \text{False}\}$ cho mỗi đỉnh $v \in V$ và mỗi màu $i \in \{1, \dots, k\}$ để biểu diễn bất đẳng thức ngặt $c(v) > i$ (tức là $y_{v, i} = \text{True}$ khi và chỉ khi màu được gán cho đỉnh $v$ lớn hơn ngặt so với $i$; tương đương, $\neg y_{v, i}$ biểu thị $c(v) \le i$). Dưới biểu diễn bậc thang này, màu của đỉnh $v$ được xác định duy nhất là chỉ số nhỏ nhất $i \in \{1, \dots, k\}$ sao cho $y_{v, i} = \text{False}$.
+
+Với mỗi đỉnh $v \in V$, một phép gán thứ tự hợp lệ trên $\{1, \dots, k\}$ được đảm bảo bởi hai tập mệnh đề:
+\begin{align}
+    \neg y_{v, k} &\quad \forall v \in V, \tag{12a} \\
+    y_{v, i} \lor \neg y_{v, i+1} &\quad \forall v \in V, \forall i \in \{1, \dots, k - 1\}. \tag{12b}
+\end{align}
+Ở đây, mệnh đề đơn~(12a) áp đặt cận trên $c(v) \le k$ (không đỉnh nào được nhận màu lớn hơn ngặt so với $k$), trong khi mệnh đề hai biến~(12b) áp đặt tính đơn điệu / bắc cầu ($y_{v, i+1} \implies y_{v, i}$, nghĩa là nếu $c(v) > i + 1$ thì tất yếu $c(v) > i$). Hệ quả là dãy $(y_{v, 1}, \dots, y_{v, k})$ tạo thành một vector đơn phân không tăng $(1, \dots, 1, 0, \dots, 0)$, qua đó ngầm định đảm bảo mỗi đỉnh nhận \emph{đúng một} màu trong $\{1, \dots, k\}$ mà không cần bất kỳ ràng buộc lực lượng ALO hay AMO riêng biệt nào. Đối với các chỉ số biên nằm ngoài $\{1, \dots, k\}$, chúng tôi tuân theo quy ước của~\cite{Faber2024SAT}: $y_{v, i} \equiv \text{True}$ với mọi $i < 1$ (vì $c(v) \ge 1 > i$ luôn đúng) và $y_{v, i} \equiv \text{False}$ với mọi $i > k$.
+
+Sử dụng các biến thứ tự, đỉnh $u$ nhận màu $i$ ($c(u) = i$) khi và chỉ khi $c(u) > i - 1$ và $c(u) \le i$, tương ứng với phép hội $(y_{u, i-1} \land \neg y_{u, i})$. Với mọi cạnh $e = \{u, v\} \in E$ có yêu cầu khoảng cách băng thông $d(e)$, nếu $c(u) = i$ thì đỉnh $v$ không được nhận bất kỳ màu nào trong khoảng cấm $[i - d(e) + 1, i + d(e) - 1]$; nói cách khác, $v$ phải thỏa mãn hoặc $c(v) \le i - d(e)$ (biểu diễn bởi $\neg y_{v, i - d(e)}$) hoặc $c(v) \ge i + d(e)$ (tức $c(v) > i + d(e) - 1$, biểu diễn bởi $y_{v, i + d(e) - 1}$). Phép kéo theo $(y_{u, i-1} \land \neg y_{u, i}) \implies (\neg y_{v, i - d(e)} \lor y_{v, i + d(e) - 1})$ được dịch trực tiếp thành một mệnh đề 4-literal duy nhất cho mỗi cạnh $e = \{u, v\} \in E$ và mỗi màu $i \in \{1, \dots, k\}$:
+\begin{equation}
+    \neg y_{u, i-1} \lor y_{u, i} \lor \neg y_{v, i - d(e)} \lor y_{v, i + d(e) - 1} \quad \forall e = \{u, v\} \in E, \forall i \in \{1, \dots, k\}. \tag{19}
+\end{equation}
+Khi một chỉ số rơi ra ngoài $\{1, \dots, k\}$, các literal mang giá trị False được lược bỏ khỏi mệnh đề: cụ thể, với $i = 1$, vì $y_{u, 0} \equiv \text{True}$ ($\neg y_{u, 0} \equiv \text{False}$) và $1 - d(e) < 1$ ($\neg y_{v, 1 - d(e)} \equiv \text{False}$), Công thức~(19) rút gọn thành mệnh đề 2-literal $(y_{u, 1} \lor y_{v, d(e)})$ (hoặc mệnh đề đơn $y_{u, 1}$ nếu $d(e) > k$). Tương tự, $\neg y_{v, i - d(e)}$ chỉ được đưa vào khi $i - d(e) \ge 1$, và $y_{v, i + d(e) - 1}$ chỉ được đưa vào khi $i + d(e) - 1 \le k$. Lưu ý rằng Công thức~(19) có tính đối xứng giữa $u$ và $v$, nên chỉ cần phát biểu một lần cho mỗi cạnh vô hướng $e = \{u, v\} \in E$.
+
+Điểm mấu chốt là nhờ các điều kiện khoảng $c(v) \le i - d(e)$ và $c(v) \ge i + d(e)$ đều được diễn đạt chỉ bằng \emph{một} literal thứ tự duy nhất thay vì phải liệt kê từng màu bị cấm, \texttt{POP-S-B} chỉ cần $k \cdot |V|$ biến và $k \cdot |V| + k \cdot |E| = \mathcal{O}(k \cdot (|V| + |E|))$ mệnh đề. Kích thước công thức của nó do đó hoàn toàn độc lập với khoảng cách cạnh $d(e)$.
+
+\paragraph{Mã hóa SAT Thứ tự từng phần Lai (\texttt{POPH-S-B}).}
+Mặc dù \texttt{POP-S-B} đạt được sự suy giảm tiệm cận về số lượng mệnh đề, các ràng buộc khoảng cách~(19) của nó là các mệnh đề 4-literal (4-CNF), đòi hỏi nhiều literal phải được gán giá trị hơn trước khi kích hoạt Lan truyền Đơn vị (Unit Propagation --- UP) trong các bộ giải SAT CDCL so với các mệnh đề ngắn hơn. Mô hình mã hóa lai \texttt{POPH-S-B} giải quyết vấn đề này bằng cách kết hợp cả hai bộ biến thứ tự $y_{v, i}$ ($c(v) > i$) và biến gán màu $x_{v, i}$ ($c(v) = i$) cho mọi $v \in V$ và $i \in \{1, \dots, k\}$.
+
+Trong \texttt{POPH-S-B}, các mệnh đề biên và bắc cầu~(12a)--(12b) trên $y_{v, i}$ được giữ nguyên, và các mệnh đề nối (channeling clauses) được thêm vào để ép quan hệ tương đương $x_{v, 1} \iff \neg y_{v, 1}$ và $x_{v, i} \iff (y_{v, i-1} \land \neg y_{v, i})$ với $i \in \{2, \dots, k\}$:
+\begin{align}
+    x_{v, 1} \lor y_{v, 1} &\quad \forall v \in V, \tag{16a} \\
+    \neg x_{v, 1} \lor \neg y_{v, 1} &\quad \forall v \in V, \tag{16b} \\
+    \neg x_{v, i} \lor y_{v, i-1} &\quad \forall v \in V, \forall i \in \{2, \dots, k\}, \tag{16c} \\
+    \neg x_{v, i} \lor \neg y_{v, i} &\quad \forall v \in V, \forall i \in \{2, \dots, k\}, \tag{16d} \\
+    x_{v, i} \lor \neg y_{v, i-1} \lor y_{v, i} &\quad \forall v \in V, \forall i \in \{2, \dots, k\}. \tag{16e}
+\end{align}
+Bằng cách thay thế $x_{u, i}$ cho $(y_{u, i-1} \land \neg y_{u, i})$ ở vế giả thiết của ràng buộc cạnh, mệnh đề 4-literal~(19) được rút ngắn xuống thành mệnh đề 3-literal (3-CNF) có hướng từ đầu mút $u$ sang đầu mút $v$ (và đối xứng từ $v$ sang $u$):
+\begin{equation}
+    \neg x_{u, i} \lor \neg y_{v, i - d(e)} \lor y_{v, i + d(e) - 1} \quad \forall \{u, v\} \in E, \forall (u, v) \in \{(u, v), (v, u)\}, \forall i \in \{1, \dots, k\}. \tag{20}
+\end{equation}
+Như vậy, \texttt{POPH-S-B} sử dụng $2k \cdot |V|$ biến Boolean và $(4k - 1)|V| + 2k|E| = \mathcal{O}(k \cdot (|V| + |E|))$ mệnh đề, đánh đổi hệ số hằng bằng 2 về số biến và số mệnh đề cạnh để đổi lấy các ràng buộc băng thông dạng 3-CNF trong khi vẫn giữ nguyên tính độc lập với $\bar{d}$.
+
+\subsection{Giải SAT Nhiều lần độc lập (Multi-shot SAT) và Giải SAT Tăng trưởng (Incremental SAT)}
+% [Thành viên 2 phụ trách: Descending linear search với Multi-shot và Incremental SAT]
+Vì một bộ giải SAT chỉ trả lời câu hỏi quyết định liệu đồ thị $G$ có tồn tại phép tô màu băng thông hợp lệ với span tối đa là $k$ hay không, việc tìm span tối ưu $\chi_{\text{BCP}}(G) = \min z_{\max}$ đòi hỏi phải giải một chuỗi các bài toán quyết định. Theo Mục~4.1 của Faber và cộng sự~\cite{Faber2024SAT}, chúng tôi áp dụng thuật toán \emph{tìm kiếm tuyến tính giảm dần} (descending linear search) xuất phát từ cặp cận ban đầu $[L(G), H(G)]$, trong đó $L(G) = \max_{e \in E}(d(e) + 1)$ và $H(G)$ là span của phép tô màu ban đầu sinh bởi thuật toán tham lam DSatur:
+\begin{enumerate}
+    \item Khởi tạo cận trên tốt nhất đã biết $UB \leftarrow H(G)$, cận dưới tốt nhất $LB \leftarrow L(G)$, và ngưỡng màu mục tiêu $k \leftarrow UB - 1$.
+    \item Chừng nào $k \ge LB$ và chưa vượt quá giới hạn thời gian, truy vấn bộ giải SAT cho phép tô màu hợp lệ với span tối đa là $k$:
+    \begin{itemize}
+        \item \textbf{Trường hợp SAT:} Trích xuất phép gán chân trị thỏa mãn và giải mã ra phép tô màu đỉnh $c: V \to \{1, \dots, k\}$. Gọi $s = \max_{v \in V} c(v) \le k$ là span thực tế của nghiệm vừa giải mã. Ta cập nhật $UB \leftarrow s$ và lập tức siết chặt truy vấn tiếp theo xuống $k \leftarrow s - 1$ (có thể nhảy cóc qua các giá trị trung gian nếu $s < k$).
+        \item \textbf{Trường hợp UNSAT:} Không tồn tại phép tô màu hợp lệ nào có span $\le k$. Ta cập nhật $LB \leftarrow k + 1 = UB$ và kết thúc tìm kiếm, qua đó chứng minh $UB$ là span tối ưu chính xác.
+    \end{itemize}
+\end{enumerate}
+
+Trong khung tìm kiếm tuyến tính giảm dần này, chúng tôi cài đặt và so sánh hai chiến lược giải SAT khác nhau sử dụng bộ giải CDCL \texttt{CaDiCaL} (\texttt{cadical153} trong PySAT):
+
+\paragraph{1. Multi-shot SAT (Giải không tăng trưởng / Giải độc lập nhiều lần).}
+Trong chiến lược Multi-shot, mỗi truy vấn quyết định tại một ngưỡng ứng viên $k$ được xử lý như một bài toán SAT hoàn toàn độc lập. Tại mỗi bước $k$, công thức CNF $\varphi(G, k)$ được sinh mới lại từ đầu chỉ với các biến có chỉ số trong $\{1, \dots, k\}$, một thực thể SAT solver mới được khởi tạo, và thực thể solver của bước trước bị hủy sau khi hàm \texttt{solve()} trả về. Mặc dù giải Multi-shot đảm bảo kích thước công thức tại bước $k$ vừa khít với $k$ màu, phương pháp này phải chịu chi phí mã hóa lặp đi lặp lại và làm mất toàn bộ trạng thái tri thức mà bộ giải đã tích lũy được ở các truy vấn SAT trước đó.
+
+\paragraph{2. Incremental SAT (Giải có nhớ trạng thái thông qua siết chặt mệnh đề đơn).}
+Một tính chất cấu trúc quan trọng của cả hai phương pháp mã hóa gán màu và thứ tự từng phần là công thức CNF cho $k - 1$ màu có thể thu được trực tiếp từ công thức cho $k$ màu chỉ bằng cách cấm màu $k$ tại mọi đỉnh mà không cần xóa bỏ bất kỳ mệnh đề hiện có nào. Trong chiến lược Incremental của chúng tôi:
+\begin{itemize}
+    \item Công thức CNF $\varphi(G, H(G))$ chỉ được xây dựng và nạp vào SAT solver \emph{đúng một lần duy nhất} tại cận trên tham lam ban đầu $H(G)$.
+    \item Để kiểm tra một ngưỡng mục tiêu nhỏ hơn $k < H(G)$ trong \texttt{POP-S-B} và \texttt{POPH-S-B}, chúng tôi nạp thêm các mệnh đề đơn $\neg y_{v, k}$ với mọi $v \in V$ trực tiếp vào bộ giải đang duy trì thông qua lệnh \texttt{solver.add\_clause([-y[v, k]])}. Nhờ phép lan truyền đơn vị (Unit Propagation) trên các mệnh đề bắc cầu~(12b) ($y_{v, i} \lor \neg y_{v, i+1}$) và mệnh đề nối~(16c), việc gán $y_{v, k} = \text{False}$ sẽ tự động ép $y_{v, c} = \text{False}$ và $x_{v, c+1} = \text{False}$ với mọi màu cao hơn $c \ge k$, qua đó thu hẹp miền màu của mọi đỉnh về $\{1, \dots, k\}$. (Tương tự, trong \texttt{ASS-S-B} chế độ Incremental, chúng tôi thêm các mệnh đề đơn $\neg x_{v, c}$ với mọi $v \in V$ và $c \in \{k + 1, \dots, UB_{\text{prev}}\}$).
+\end{itemize}
+Bởi vì việc thêm các mệnh đề đơn vĩnh viễn làm thu hẹp đơn điệu không gian tìm kiếm khi $k$ giảm xuống, toàn bộ các mệnh đề xung đột (learned conflict clauses) mà bộ giải CDCL học được ở các ngưỡng lớn hơn vẫn hoàn toàn đúng về mặt logic ở các ngưỡng nhỏ hơn. Do đó, Incremental SAT bảo toàn nguyên vẹn kho mệnh đề học được, điểm hoạt động biến (VSIDS) và trạng thái pha (phase-saving) qua các vòng lặp liên tiếp, loại bỏ hoàn toàn chi phí mã hóa lại và tăng tốc đáng kể bước chứng minh UNSAT cuối cùng tại $k = \chi_{\text{BCP}}(G) - 1$. Trong cài đặt của chúng tôi, cả hai chiến lược đều được thực thi bên trong một tiến trình con cô lập được giám sát qua đường ống liên tiến trình (inter-process pipe) để cơ chế ngắt cứng (hard timeout) có thể dừng tức thì các lời gọi C++ SAT khi hết giờ mà vẫn giữ được nghiệm tô màu tốt nhất $(LB, UB)$ đã tìm thấy.
+
+\section{Các Mô hình Cơ sở Giải chính xác bằng Toán học và Lập trình Ràng buộc}
+% [Thành viên 3 phụ trách: Mô hình ILP (ASS-I-B, POP-I-B, POPH-I-B) và CP / CP-SAT]
+Để đánh giá khách quan sức mạnh của các phương pháp mã hóa SAT so với các mô hình tối ưu hóa chính xác truyền thống, chúng tôi cài đặt đầy đủ 6 cấu hình Quy hoạch Tuyến tính Nguyên (ILP) theo Faber và cộng sự~\cite{Faber2024SAT} (trên hai bộ giải thương mại \texttt{Gurobi} và \texttt{IBM ILOG CPLEX MIP}) cùng 2 cấu hình Lập trình Ràng buộc (CP) trên \texttt{OR-Tools CP-SAT} và \texttt{IBM ILOG CPLEX CP Optimizer} (\texttt{src/exact\_baselines/}). Tất cả các mô hình đều dùng chung cận khởi tạo $[L(G), H(G)]$ và bộ kiểm định nghiệm hợp lệ độc lập (\texttt{validator.py}).
+
+\subsection{Các Mô hình Quy hoạch Tuyến tính Nguyên (ILP)}
+Cho $H = H(G)$ là cận trên tham lam ban đầu. Ba mô hình ILP được cài đặt và khởi tạo nóng (warm-start) bằng phép tô màu tham lam DSatur:
+
+\paragraph{1. Mô hình Gán màu (\texttt{ASS-I-B}).}
+Sử dụng biến nhị phân $x_{v, i} \in \{0, 1\}$ ($x_{v, i} = 1 \iff c(v) = i$) và biến liên tục $z \in [0, H]$ biểu diễn span lớn nhất:
+\begin{align}
+    \min \quad & z \tag{3a} \\
+    \text{s.t.} \quad & \sum_{i=1}^{H} x_{v, i} = 1 && \forall v \in V, \tag{3b} \\
+    & z \ge i \cdot x_{v, i} && \forall v \in V, \forall i \in \{1, \dots, H\}, \tag{3c} \\
+    & x_{u, i} + x_{v, j} \le 1 && \forall e = \{u, v\} \in E, \forall i, j \in \{1, \dots, H\} : |i - j| < d(e). \tag{3d}
+\end{align}
+
+\paragraph{2. Mô hình Thứ tự từng phần (\texttt{POP-I-B}).}
+Sử dụng biến nhị phân thứ tự $y_{v, i} \in \{0, 1\}$ ($y_{v, i} = 1 \iff c(v) > i$) cùng biến chỉ thị span toàn cục $y_{q, i} \in \{0, 1\}$ ($y_{q, i} = 1 \iff z_{\max} > i$), với quy ước biên $y_{v, H} = y_{q, H} = 0$, $y_{w, j} \equiv 1$ khi $j < 1$ và $y_{w, j} \equiv 0$ khi $j > H$:
+\begin{align}
+    \min \quad & 1 + \sum_{i=1}^{H} y_{q, i} \tag{4a} \\
+    \text{s.t.} \quad & y_{v, i} \ge y_{v, i+1}, \quad y_{q, i} \ge y_{q, i+1}, \quad y_{q, i} \ge y_{v, i} && \forall v \in V, \forall i \in \{1, \dots, H-1\}, \tag{4b} \\
+    & (y_{u, i-1} - y_{u, i}) + (y_{v, i - d(e)} - y_{v, i + d(e) - 1}) \le 1 && \forall e = \{u, v\} \in E, \forall i \in \{1, \dots, H\}. \tag{17}
+\end{align}
+
+\paragraph{3. Mô hình Thứ tự từng phần Lai (\texttt{POPH-I-B}).}
+Kết hợp cả hai bộ biến $x_{v, i}$ và $y_{v, i}$ thông qua đẳng thức nối $x_{v, 1} = 1 - y_{v, 1}$ và $x_{v, i} = y_{v, i-1} - y_{v, i}$ ($\forall i \in \{2, \dots, H\}$), qua đó viết gọn ràng buộc khoảng cách cạnh~(17) thành:
+\begin{equation}
+    x_{u, i} + y_{v, i - d(e)} - y_{v, i + d(e) - 1} \le 1 \quad \forall e = \{u, v\} \in E, \forall i \in \{1, \dots, H\}. \tag{18}
+\end{equation}
+
+\subsection{Mô hình Lập trình Ràng buộc (CP / CP-SAT)}
+Khác với SAT và ILP phải nhị phân hóa miền màu, mô hình Lập trình Ràng buộc khai báo trực tiếp một biến nguyên $c(v) \in \{1, \dots, H(G)\}$ cho mỗi đỉnh $v \in V$ và biến mục tiêu $z_{\max} \in \{1, \dots, H(G)\}$:
+\begin{equation}
+    \min \; z_{\max} \quad \text{s.t.} \quad |c(u) - c(v)| \ge d(u, v) \;\; \forall \{u, v\} \in E, \quad 1 \le c(v) \le z_{\max} \le H(G) \;\; \forall v \in V.
+\end{equation}
+Mô hình này được thực thi trên \texttt{OR-Tools CP-SAT} (sử dụng ràng buộc giá trị tuyệt đối \texttt{AddAbsEquality}) và \texttt{IBM ILOG CPLEX CP Optimizer} (thông qua \texttt{DOcplex CP}).
+
+\section{Đánh giá Thực nghiệm trên 33 Đồ thị GEOM}
+
+\subsection{Thiết lập Thực nghiệm (Experimental Setup)}
+Toàn bộ các thực nghiệm được thực thi trên đầy đủ 33 đồ thị chuẩn \texttt{GEOM} dưới cùng một giới hạn thời gian ngắt cứng (hard wall-clock timeout) đồng nhất là \textbf{120 giây (2 phút) cho mỗi đồ thị}, tạo ra 726 lượt chạy thực nghiệm trên 22 cấu hình bộ giải (10 biến thể \texttt{ASS-S-B}, 4 biến thể \texttt{POP-S-B}/\texttt{POPH-S-B}, 6 cấu hình ILP trên Gurobi và CPLEX MIP, cùng 2 bộ giải CP trên OR-Tools CP-SAT và CPLEX CP Optimizer) được lưu trong ba tệp nhật ký chuẩn hóa tại \texttt{results/raw\_logs/} (\texttt{benchmark\_ass.csv}, \texttt{benchmark\_pop.csv} và \texttt{benchmark\_baselines.csv}). Tất cả các mã hóa SAT được giải bằng \texttt{CaDiCaL} (\texttt{cadical153} qua PySAT) bên trong tiến trình con cô lập có truyền dữ liệu qua đường ống liên tiến trình để đảm bảo ngắt cứng chính xác các lời gọi C++ SAT khi hết giờ trong khi vẫn bảo toàn nghiệm hợp lệ tốt nhất $(LB, UB)$ tìm được trước thời điểm dừng.
+
+\subsection{Đánh giá \texttt{ASS-S-B}: Tác động của các Mã hóa AMO và Chế độ Giải}
+% [Thành viên 1 phụ trách phân tích thực nghiệm ASS-S-B, 5 biến thể AMO và so sánh kích thước mã hóa]
+Bảng~\ref{tab:ass_amo_summary} báo cáo hiệu năng tổng hợp của cả 10 cấu hình \texttt{ASS-S-B} (5 mã hóa AMO $\times$ 2 chế độ giải) trên 33 đồ thị \texttt{GEOM} trong giới hạn 120\,s, cùng với thời gian chạy trung bình trên 21 đồ thị mà cả 10 cấu hình \texttt{ASS-S-B} đều chứng minh được tối ưu (``Common 21'').
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Hiệu năng tổng hợp của 10 cấu hình \texttt{ASS-S-B} (5 mã hóa AMO $\times$ 2 chế độ giải) trên toàn bộ 33 đồ thị \texttt{GEOM} (timeout 120\,s, \texttt{CaDiCaL 1.5.3}). ``Opt'' là số bài chứng minh được tối ưu ($LB = UB$); ``Match UB'' đếm số bài có span tốt nhất tìm được chạm hoặc vượt nghiệm tối ưu chuẩn trong Bảng~5 của \cite{Faber2024SAT}; ``Common 21 (s)'' là thời gian chạy trung bình trên 21 bài giải tối ưu chung bởi cả 10 biến thể.}
+\label{tab:ass_amo_summary}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccccc}
+\toprule
+\textbf{Chế độ} & \textbf{Mã hóa AMO} & \textbf{Opt} & \textbf{Match UB} & \textbf{TB Biến} & \textbf{TB Mệnh đề} & \textbf{Mã hóa (s)} & \textbf{Tổng TG (s)} & \textbf{Common 21 (s)} & \textbf{TB UB} \\
+\midrule
+Incremental & Pairwise    & 21/33 & 23/33 & 5,416.7  & 655,829.0 & 0.283 & 54.253 & 16.657 & 48.12 \\
+Incremental & SeqCounter  & 21/33 & 25/33 & 10,763.3 & 433,995.7 & 0.202 & 50.383 & 10.582 & 48.00 \\
+Incremental & Binary      & 21/33 & 25/33 & 5,878.5  & 454,688.1 & 0.212 & 50.163 & 10.236 & 48.06 \\
+Incremental & Commander   & \textbf{21/33} & 25/33 & 8,089.1  & 436,565.7 & 0.205 & \textbf{47.650} & \textbf{6.288} & \textbf{47.97} \\
+Incremental & Product     & 21/33 & \textbf{26/33} & 6,655.5  & \textbf{433,949.9} & \textbf{0.200} & 50.852 & 11.319 & 48.06 \\
+\midrule
+Multi-shot  & Pairwise    & 21/33 & \textbf{26/33} & \textbf{5,346.7}  & 645,696.5 & 5.291 & 55.042 & 17.894 & 48.15 \\
+Multi-shot  & SeqCounter  & 21/33 & \textbf{26/33} & 10,623.3 & 428,999.8 & 3.925 & 51.538 & 12.399 & 48.18 \\
+Multi-shot  & Binary      & 21/33 & 24/33 & 5,800.6  & 448,994.4 & 5.475 & 53.137 & 14.910 & 48.09 \\
+Multi-shot  & Commander   & 21/33 & 25/33 & 7,974.2  & 431,530.8 & 5.122 & 50.504 & 10.774 & 48.24 \\
+Multi-shot  & Product     & 21/33 & 25/33 & 6,566.7  & 428,863.8 & 5.018 & 52.851 & 14.460 & 48.18 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Từ Bảng~\ref{tab:ass_amo_summary} và dữ liệu thực nghiệm 120\,s, bốn kết luận thực nghiệm quan trọng đối với \texttt{ASS-S-B} được rút ra như sau:
+
+\begin{enumerate}
+    \item \textbf{Giảm mạnh số lượng mệnh đề nhờ các mã hóa AMO tuyến tính:} Mặc dù \texttt{pairwise} không dùng biến phụ nào (trung bình 5,416.7 biến ở chế độ Incremental), số mệnh đề AMO bậc hai $\mathcal{O}(k^2)$ của nó làm phình kích thước công thức trung bình lên tới \textbf{655,829 mệnh đề}---đạt mức \textbf{2,633,610 mệnh đề} trên đồ thị \texttt{GEOM120b}. Việc thay thế \texttt{pairwise} bằng bất kỳ mã hóa AMO tuyến tính hoặc log-tuyến tính nào giúp loại bỏ hơn 200,000 mệnh đề trung bình (\textbf{giảm 33.8\%} đối với \texttt{product} xuống còn 433,950 mệnh đề và \texttt{seqcounter} xuống còn 433,996 mệnh đề). Đáng chú ý, \texttt{product} đạt số lượng mệnh đề tối thiểu ngang bằng \texttt{seqcounter} nhưng sử dụng \textbf{ít hơn 38.2\% tổng số biến} (6,655.5 so với 10,763.3).
+    \item \textbf{Incremental SAT cắt giảm đột biến chi phí mã hóa và tăng tốc giải:} Dưới tìm kiếm \texttt{multi-shot}, việc liên tục xây dựng lại công thức CNF đồ sộ của \texttt{ASS-S-B} tiêu tốn trung bình \textbf{3.92\,s--5.48\,s}. Chuyển sang \texttt{incremental} SAT giúp giảm thời gian mã hóa trung bình từ \textbf{18.7$\times$--25.8$\times$} xuống chỉ còn \textbf{0.20\,s--0.28\,s}. Nhờ bảo toàn tri thức CDCL, chế độ Incremental chạy nhanh hơn rõ rệt trên 21 bài giải tối ưu chung---nổi bật là \texttt{commander} tăng tốc \textbf{1.71$\times$} (giảm từ 10.774\,s xuống 6.288\,s) và \texttt{binary} tăng tốc \textbf{1.46$\times$} (14.910\,s xuống 10.236\,s), đồng thời cải thiện cận trên trung bình toàn cục.
+    \item \textbf{Commander (Incremental) đạt hiệu năng tốt nhất trong họ \texttt{ASS-S-B}:} Mặc dù cả 10 biến thể \texttt{ASS-S-B} đều chứng minh được tối ưu đúng \textbf{21/33 đồ thị} trong giới hạn 120\,s, \texttt{ASS-S-B (commander, incremental)} vượt trội về tốc độ lẫn chất lượng cận trên: đạt thời gian chạy trung bình toàn cục thấp nhất (\textbf{47.650\,s}, trung vị 17.64\,s), thời gian trung bình trên 21 bài chung chỉ \textbf{6.288\,s}---\textbf{nhanh hơn 2.65$\times$} so với \texttt{pairwise (inc)} (16.657\,s) và \textbf{nhanh hơn 1.68$\times$} so với \texttt{seqcounter (inc)} (10.582\,s)---cùng cận trên trung bình tốt nhất họ (\textbf{47.97}).
+    \item \textbf{Khoảng cách giữa việc tìm thấy nghiệm tối ưu và việc chứng minh UNSAT:} Trên các đồ thị dày cỡ lớn, sự chênh lệch giữa ``Opt'' (\textbf{21/33}) và ``Match UB'' (\textbf{25--26/33}, đạt cao nhất ở \texttt{product inc}, \texttt{pairwise multi} và \texttt{seqcounter multi}) cho thấy bộ giải vẫn tìm được phép tô màu chạm nghiệm tối ưu trên thêm 4--5 đồ thị khó, nhưng bị hết giờ 120\,s ở bước chứng minh tính không thỏa mãn (UNSAT) tại $k = \chi_{\text{BCP}}(G) - 1$.
+\end{enumerate}
+
+Bảng~\ref{tab:ass_group_breakdown} phân rã chi tiết hiệu năng của \texttt{ASS-S-B} chế độ Incremental theo 9 nhóm đồ thị \texttt{GEOM}. Cả 5 biến thể AMO đều đạt 100\% tối ưu trên 4 nhóm nhỏ và thưa đầu tiên (\texttt{GEOM[20-50]}, \texttt{GEOM[20a-50a]}, \texttt{GEOM[20b-50b]} và \texttt{GEOM[60-90]}), đạt 1/4 trên \texttt{GEOM[60a-90a]}, 2/4 trên \texttt{GEOM[60b-90b]} và 2/3 trên \texttt{GEOM[100-120]}. Tuy nhiên, trên hai nhóm đồ thị dày lớn nhất (\texttt{GEOM[100a-120a]} và \texttt{GEOM[100b-120b]}), tất cả các biến thể \texttt{ASS-S-B} đều đạt \textbf{0/6} tối ưu dù đã nới giới hạn lên 120\,s.
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Phân rã theo nhóm của \texttt{ASS-S-B} (Incremental) trên 9 nhóm \texttt{GEOM} trong giới hạn 120\,s (số bài chứng minh tối ưu / kích thước nhóm, kèm thời gian chạy trung bình tính bằng giây trong ngoặc đơn).}
+\label{tab:ass_group_breakdown}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Nhóm Instance} & \textbf{Pairwise} & \textbf{SeqCounter} & \textbf{Binary} & \textbf{Commander} & \textbf{Product} \\
+\midrule
+\texttt{GEOM[20-50]} (4)     & 4/4 (0.06\,s)   & 4/4 (0.04\,s)   & 4/4 (0.04\,s)   & \textbf{4/4 (0.04\,s)}  & 4/4 (0.04\,s)   \\
+\texttt{GEOM[20a-50a]} (4)   & 4/4 (14.40\,s)  & 4/4 (9.40\,s)   & 4/4 (8.95\,s)   & \textbf{4/4 (5.28\,s)}  & 4/4 (9.44\,s)   \\
+\texttt{GEOM[20b-50b]} (4)   & 4/4 (0.68\,s)   & 4/4 (0.73\,s)   & 4/4 (0.63\,s)   & 4/4 (0.70\,s)           & \textbf{4/4 (0.48\,s)} \\
+\texttt{GEOM[60-90]} (4)     & 4/4 (3.20\,s)   & 4/4 (2.01\,s)   & 4/4 (2.26\,s)   & \textbf{4/4 (1.57\,s)}  & 4/4 (2.43\,s)   \\
+\texttt{GEOM[60a-90a]} (4)   & 1/4 (108.52\,s) & 1/4 (99.60\,s)  & 1/4 (101.35\,s) & \textbf{1/4 (95.97\,s)} & 1/4 (100.20\,s) \\
+\texttt{GEOM[60b-90b]} (4)   & 2/4 (82.07\,s)  & 2/4 (77.66\,s)  & 2/4 (70.91\,s)  & \textbf{2/4 (70.09\,s)} & 2/4 (76.91\,s)  \\
+\texttt{GEOM[100-120]} (3)   & 2/3 (78.09\,s)  & 2/3 (61.53\,s)  & 2/3 (66.17\,s)  & \textbf{2/3 (52.56\,s)} & 2/3 (66.61\,s)  \\
+\texttt{GEOM[100a-120a]} (3) & 0/3 (120.06\,s) & 0/3 (120.04\,s) & 0/3 (120.04\,s) & 0/3 (120.04\,s)         & 0/3 (120.04\,s) \\
+\texttt{GEOM[100b-120b]} (3) & 0/3 (120.06\,s) & 0/3 (120.05\,s) & 0/3 (120.05\,s) & 0/3 (120.05\,s)         & 0/3 (120.04\,s) \\
+\midrule
+\textbf{Tổng cộng (33)}      & \textbf{21/33}  & \textbf{21/33}  & \textbf{21/33}  & \textbf{21/33}          & \textbf{21/33}  \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Sự tăng trưởng kích thước công thức và Nút thắt cấu trúc của \texttt{ASS-S-B}.}
+Hình~\ref{fig:encoding_scaling} minh họa lý do vì sao việc thay đổi riêng bộ mã hóa AMO không thể thu hẹp khoảng cách giữa \texttt{ASS-S-B} và các phương pháp mã hóa thứ tự từng phần (\texttt{POP-S-B} và \texttt{POPH-S-B}). Ở biểu đồ bên trái, \texttt{ASS-S-B (pairwise)} và \texttt{POP-S-B} có cùng số lượng biến chính $k|V|$ (ví dụ: 14,880 biến trên \texttt{GEOM120b}), trong khi \texttt{ASS-S-B (seqcounter)} và \texttt{POPH-S-B} tăng gấp đôi số lượng biến ($\approx 2k|V|$). Tuy nhiên, ở biểu đồ bên phải (thang đo logarit), số lượng mệnh đề chênh lệch nhau tới cả một bậc độ lớn:
+\begin{itemize}
+    \item Việc thay \texttt{pairwise} bằng \texttt{seqcounter} giúp dịch chuyển đường cong mệnh đề của \texttt{ASS-S-B} xuống khoảng một phần ba (từ trung bình 655.8k xuống 434.0k mệnh đề trên 33 đồ thị), khẳng định lợi ích của mã hóa AMO tuyến tính.
+    \item Tuy nhiên, do các mệnh đề ràng buộc cạnh băng thông~(11) tăng theo hàm $\mathcal{O}(k |E| (2\bar{d} - 1))$, chúng vẫn chiếm áp đảo tổng kích thước công thức trên các đồ thị dày: ngay cả khi đã dùng \texttt{seqcounter}, \texttt{ASS-S-B} vẫn sinh ra \textbf{nhiều hơn 8.57$\times$ số mệnh đề} trung bình so với \texttt{POP-S-B} (434.0k so với 50.6k), còn \texttt{ASS-S-B (pairwise)} sinh ra \textbf{nhiều hơn 12.96$\times$ số mệnh đề} (655.8k so với 50.6k). Trên đồ thị dày lớn nhất \texttt{GEOM120b} ($|V|=120, |E|=1491, H(G)=124$), \texttt{ASS-S-B (seqcounter)} vẫn cần tới 1,762,650 mệnh đề so với chỉ 199,764 mệnh đề của \texttt{POP-S-B}.
+\end{itemize}
+
+\begin{figure}[pos=htbp]
+\centering
+\includegraphics[width=\textwidth]{encoding_scaling.pdf}
+\caption{Sự tăng trưởng kích thước mã hóa SAT (số lượng biến và số lượng mệnh đề trung vị trên thang logarit theo số đỉnh $|V|$) so sánh giữa \texttt{ASS-S-B (pairwise)}, \texttt{ASS-S-B (seqcounter)}, \texttt{POP-S-B} và \texttt{POPH-S-B} trên 33 đồ thị \texttt{GEOM}.}
+\label{fig:encoding_scaling}
+\end{figure}
+
+\subsection{Đánh giá các Mã hóa Thứ tự từng phần (\texttt{POP-S-B} và \texttt{POPH-S-B})}
+% [Thành viên 2 phụ trách phân tích thực nghiệm POP-S-B, POPH-S-B và so sánh Multi-shot vs. Incremental SAT]
+Tiếp theo, chúng tôi đánh giá 4 cấu hình SAT dựa trên thứ tự từng phần---\texttt{POP-S-B} và \texttt{POPH-S-B} dưới cả hai chiến lược tìm kiếm tuyến tính giảm dần \texttt{incremental} và \texttt{multi-shot} trong giới hạn 120\,s. Bảng~\ref{tab:pop_summary} tổng hợp các chỉ số hiệu năng trên toàn bộ 33 đồ thị \texttt{GEOM}, bao gồm thời gian chạy trung bình trên 27 đồ thị mà cả 4 biến thể thứ tự từng phần đều chứng minh được tối ưu (``Common 27'') và trên 21 đồ thị giải tối ưu chung bởi tất cả các biến thể \texttt{ASS-S-B} (``Common 21''). Bảng~\ref{tab:pop_group_breakdown} trình bày kết quả phân rã chi tiết theo 9 nhóm đồ thị \texttt{GEOM}.
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Hiệu năng tổng hợp của 4 cấu hình SAT thứ tự từng phần (\texttt{POP-S-B} và \texttt{POPH-S-B} $\times$ 2 chế độ giải) trên toàn bộ 33 đồ thị \texttt{GEOM} (timeout 120\,s, \texttt{CaDiCaL 1.5.3}). ``Common 27 (s)'' là thời gian chạy trung bình trên 27 bài giải tối ưu chung bởi cả 4 cấu hình thứ tự từng phần; ``Common 21 (s)'' là thời gian chạy trung bình trên 21 bài giải được bởi mọi biến thể \texttt{ASS-S-B}.}
+\label{tab:pop_summary}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccccccc}
+\toprule
+\textbf{Phương pháp} & \textbf{Chế độ} & \textbf{Opt} & \textbf{Match UB} & \textbf{TB Biến} & \textbf{TB Mệnh đề} & \textbf{Mã hóa (s)} & \textbf{Tổng TG (s)} & \textbf{Common 27 (s)} & \textbf{Common 21 (s)} & \textbf{TB UB} \\
+\midrule
+\texttt{POP-S-B}  & Incremental & \textbf{30/33} & \textbf{33/33} & 5,416.7  & 50,612.2  & \textbf{0.036} & \textbf{20.507} & \textbf{1.532} & \textbf{0.198} & \textbf{47.45} \\
+\texttt{POP-S-B}  & Multi-shot  & 29/33          & 31/33          & \textbf{5,346.7}  & \textbf{50,042.2}  & 0.692          & 22.652          & 2.250          & 0.370          & 47.52 \\
+\texttt{POPH-S-B} & Incremental & 27/33          & 30/33          & 10,833.3 & 111,987.8 & 0.071          & 23.526          & 2.083          & 0.270          & 47.55 \\
+\texttt{POPH-S-B} & Multi-shot  & 28/33          & 32/33          & 10,693.3 & 110,707.6 & 1.557          & 23.937          & 4.092          & 0.767          & 47.48 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Phân rã theo nhóm của \texttt{POP-S-B} và \texttt{POPH-S-B} dưới chế độ Incremental và Multi-shot trên 9 nhóm \texttt{GEOM} trong giới hạn 120\,s (số bài chứng minh tối ưu / kích thước nhóm, kèm thời gian chạy trung bình tính bằng giây trong ngoặc đơn; cấu hình tốt nhất của \texttt{ASS-S-B (commander, incremental)} được đưa vào để đối chiếu).}
+\label{tab:pop_group_breakdown}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Nhóm Instance} & \textbf{\texttt{POP-S-B} (Inc)} & \textbf{\texttt{POP-S-B} (Multi)} & \textbf{\texttt{POPH-S-B} (Inc)} & \textbf{\texttt{POPH-S-B} (Multi)} & \textbf{\texttt{ASS-S-B} (Best Inc)} \\
+\midrule
+\texttt{GEOM[20-50]} (4)     & \textbf{4/4 (0.01\,s)}   & 4/4 (0.04\,s)   & 4/4 (0.02\,s)   & 4/4 (0.06\,s)   & 4/4 (0.04\,s)   \\
+\texttt{GEOM[20a-50a]} (4)   & \textbf{4/4 (0.08\,s)}   & 4/4 (0.16\,s)   & 4/4 (0.15\,s)   & 4/4 (0.31\,s)   & 4/4 (5.28\,s)   \\
+\texttt{GEOM[20b-50b]} (4)   & \textbf{4/4 (0.03\,s)}   & 4/4 (0.10\,s)   & 4/4 (0.05\,s)   & 4/4 (0.18\,s)   & 4/4 (0.70\,s)   \\
+\texttt{GEOM[60-90]} (4)     & \textbf{4/4 (0.06\,s)}   & 4/4 (0.19\,s)   & 4/4 (0.10\,s)   & 4/4 (0.44\,s)   & 4/4 (1.57\,s)   \\
+\texttt{GEOM[60a-90a]} (4)   & \textbf{4/4 (3.11\,s)}   & 4/4 (3.81\,s)   & 4/4 (4.66\,s)   & 4/4 (6.75\,s)   & 1/4 (95.97\,s)  \\
+\texttt{GEOM[60b-90b]} (4)   & \textbf{4/4 (6.51\,s)}   & 4/4 (9.79\,s)   & 4/4 (8.05\,s)   & 4/4 (17.54\,s)  & 2/4 (70.09\,s)  \\
+\texttt{GEOM[100-120]} (3)   & \textbf{3/3 (0.71\,s)}   & 3/3 (1.47\,s)   & 3/3 (1.38\,s)   & 3/3 (3.11\,s)   & 2/3 (52.56\,s)  \\
+\texttt{GEOM[100a-120a]} (3) & \textbf{2/3 (113.96\,s)} & 1/3 (119.39\,s) & 0/3 (120.02\,s) & 0/3 (120.02\,s) & 0/3 (120.04\,s) \\
+\texttt{GEOM[100b-120b]} (3) & \textbf{1/3 (97.83\,s)}  & 1/3 (109.54\,s) & 0/3 (120.02\,s) & 1/3 (106.46\,s) & 0/3 (120.05\,s) \\
+\midrule
+\textbf{Tổng cộng (33)}      & \textbf{30/33 (20.51\,s)} & 29/33 (22.65\,s) & 27/33 (23.53\,s) & 28/33 (23.94\,s) & 21/33 (47.65\,s) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Phân tích chi tiết Bảng~\ref{tab:pop_summary} và Bảng~\ref{tab:pop_group_breakdown} cho thấy 4 kết quả cốt lõi về các phương pháp mã hóa SAT thứ tự từng phần:
+
+\begin{enumerate}
+    \item \textbf{Sự áp đảo của Mã hóa Thứ tự từng phần so với Mã hóa Gán màu:} Trong giới hạn 120\,s, \texttt{POP-S-B (incremental)} chứng minh tối ưu tới \textbf{30/33 đồ thị}---nhiều hơn \textbf{9 đồ thị} so với mọi biến thể \texttt{ASS-S-B} (21/33) và đạt thời gian chạy trung bình chỉ \textbf{20.51\,s} (trung vị \textbf{0.28\,s}). Trên 21 đồ thị giải được chung bởi mọi biến thể \texttt{ASS-S-B}, \texttt{POP-S-B (incremental)} chỉ mất trung bình \textbf{0.198\,s}, đạt tốc độ \textbf{nhanh hơn 31.8$\times$} so với cấu hình gán màu nhanh nhất (\texttt{incremental commander} với 6.288\,s) và \textbf{nhanh hơn 84.1$\times$} so với \texttt{incremental pairwise} (16.657\,s). Như thể hiện trong Bảng~\ref{tab:pop_group_breakdown}, \texttt{POP-S-B (incremental)} giải tối ưu 100\% cả 7 nhóm đồ thị đầu tiên (27/27 bài, bao gồm toàn bộ \texttt{GEOM[60a-90a]} trong 3.11\,s, \texttt{GEOM[60b-90b]} trong 6.51\,s và \texttt{GEOM[100-120]} trong 0.71\,s) đồng thời giải tối ưu thêm 3/6 bài ở hai nhóm dày lớn nhất (\texttt{GEOM110a}, \texttt{GEOM120a} và \texttt{GEOM100b}).
+    \item \textbf{Mô hình thuần \texttt{POP-S-B} vượt trội hơn mô hình lai \texttt{POPH-S-B}:} Mặc dù \texttt{POPH-S-B} rút gọn các ràng buộc cạnh băng thông từ 4-CNF~(19) xuống 3-CNF~(20), nó phải sử dụng gấp đôi số biến (10,833.3 so với 5,416.7) và \textbf{nhiều hơn 2.21$\times$ số mệnh đề} (111,987.8 so với 50,612.2) do phải thêm hệ thống mệnh đề nối~(16a)--(16e) và duyệt cạnh theo cả hai chiều có hướng. Thực nghiệm cho thấy \texttt{POP-S-B (incremental)} giải được nhiều bài hơn (\textbf{30/33} so với 27/33 của \texttt{POPH-S-B incremental}) và chạy nhanh hơn trên toàn bộ 27 bài giải chung: \textbf{nhanh hơn 1.36$\times$} ở chế độ Incremental (1.532\,s so với 2.083\,s) và \textbf{nhanh hơn 1.82$\times$} ở chế độ Multi-shot (2.250\,s so với 4.092\,s). Điều này khẳng định cơ chế lan truyền hai literal canh gác (two-watched literals) trong bộ giải CDCL hiện đại xử lý các mệnh đề 4-literal gọn nhẹ của \texttt{POP-S-B} với chi phí không đáng kể, trong khi việc tăng gấp đôi kích thước công thức trong \texttt{POPH-S-B} làm chậm cả khâu khởi tạo lẫn khâu duyệt lan truyền đơn vị.
+    \item \textbf{Hiệu quả vượt trội của cơ chế siết chặt mệnh đề đơn Incremental ($\neg y_{v, k}$):} Bởi vì mã hóa thứ tự chỉ cần thêm đúng một mệnh đề đơn $\neg y_{v, k}$ trên mỗi đỉnh để khóa màu $k+1$ (tự động lan truyền dây chuyền khóa toàn bộ các màu lớn hơn thông qua các mệnh đề bắc cầu $y_{v, i} \lor \neg y_{v, i+1}$), chế độ giải Incremental đặc biệt gọn nhẹ đối với họ mô hình thứ tự từng phần. Chuyển từ \texttt{multi-shot} sang \texttt{incremental} giúp giảm thời gian mã hóa trung bình tới \textbf{19.2$\times$} đối với \texttt{POP-S-B} (0.692\,s xuống 0.036\,s) và \textbf{21.9$\times$} đối với \texttt{POPH-S-B} (1.557\,s xuống 0.071\,s). Trên 27 bài giải chung, chế độ Incremental tăng tốc tổng thời gian giải lên \textbf{1.47$\times$} cho \texttt{POP-S-B} (2.250\,s xuống 1.532\,s) và \textbf{1.96$\times$} cho \texttt{POPH-S-B} (4.092\,s xuống 2.083\,s), đồng thời trên 21 bài chung đạt mức tăng tốc \textbf{1.87$\times$} (0.370\,s xuống 0.198\,s).
+    \item \textbf{Chất lượng cận trên đạt 100\% Match UB trên toàn bộ 33 đồ thị:} Chỉ còn đúng 3 đồ thị dày lớn nhất bị hết giờ ở mốc 120\,s đối với \texttt{POP-S-B (incremental)} là \texttt{GEOM100a}, \texttt{GEOM110b} và \texttt{GEOM120b}. Tuy nhiên, trên cả 3 đồ thị này, \texttt{POP-S-B (incremental)} đều đã tìm thấy phép tô màu hợp lệ chạm hoặc vượt mốc cận trên chuẩn trong Bảng~5 của \cite{Faber2024SAT}: \texttt{GEOM100a} ($UB = 66$), \texttt{GEOM110b} ($UB = 77$), và đặc biệt \texttt{GEOM120b} đạt $UB = 84$ (tốt hơn cận trên 85 trong Bảng~5 và nằm gọn trong khoảng mở $[83, 85]$ của bài báo gốc). Nhờ đó, \texttt{POP-S-B (incremental)} đạt \textbf{33/33 Match UB} và đưa cận trên trung bình toàn cục xuống mức \textbf{47.45}.
+\end{enumerate}
+
+\subsection{Đối sánh với các Mô hình Cơ sở Chính xác (ILP và CP)}
+% [Thành viên 3 phụ trách: So sánh SAT vs ILP (Gurobi, CPLEX MIP) & CP (OR-Tools CP-SAT, CPLEX CP)]
+Bảng~\ref{tab:baselines_summary} tổng hợp hiệu năng của cả 8 cấu hình giải chính xác cơ sở (6 cấu hình ILP và 2 cấu hình CP) trong cùng giới hạn 120\,s, đặt cạnh cấu hình dẫn đầu của hai họ SAT (\texttt{POP-S-B Incremental} và \texttt{ASS-S-B Commander Incremental}).
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Đối sánh hiệu năng tổng hợp giữa các mô hình cơ sở chính xác (6 cấu hình ILP và 2 cấu hình CP) với hai đại diện SAT tốt nhất trên toàn bộ 33 đồ thị \texttt{GEOM} (timeout 120\,s).}
+\label{tab:baselines_summary}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lllcccccc}
+\toprule
+\textbf{Họ Phương pháp} & \textbf{Mô hình} & \textbf{Bộ giải (Backend)} & \textbf{Opt} & \textbf{Match UB} & \textbf{Mã hóa (s)} & \textbf{Tổng TG (s)} & \textbf{Trung vị (s)} & \textbf{TB UB} \\
+\midrule
+SAT (Thứ tự) & \texttt{POP-S-B} (Inc) & \texttt{CaDiCaL 1.5.3} & \textbf{30/33} & \textbf{33/33} & 0.036 & \textbf{20.51} & \textbf{0.28} & \textbf{47.45} \\
+SAT (Gán màu) & \texttt{ASS-S-B} (Cmd, Inc) & \texttt{CaDiCaL 1.5.3} & 21/33 & 25/33 & 0.205 & 47.65 & 17.64 & 47.97 \\
+\midrule
+CP & Direct Int Model & \texttt{OR-Tools CP-SAT} & \textbf{25/33} & 26/33 & 0.005 & \textbf{37.33} & \textbf{1.53} & 47.91 \\
+CP & Direct Int Model & \texttt{CPLEX CP} & 21/33 & \textbf{27/33} & \textbf{0.004} & 47.51 & 16.05 & \textbf{47.73} \\
+\midrule
+ILP & \texttt{ASS-I-B} & \texttt{Gurobi} & \textbf{18/33} & \textbf{18/33} & 2.328 & \textbf{65.94} & \textbf{94.93} & 55.21 \\
+ILP & \texttt{POP-I-B} & \texttt{Gurobi} & 12/33 & 17/33 & 0.383 & 81.55 & 120.05 & \textbf{52.91} \\
+ILP & \texttt{POPH-I-B} & \texttt{Gurobi} & 11/33 & 17/33 & 0.464 & 84.03 & 120.08 & 53.09 \\
+ILP & \texttt{ASS-I-B} & \texttt{CPLEX MIP} & 11/33 & 11/33 & 0.846 & 82.65 & 120.06 & 60.88 \\
+ILP & \texttt{POPH-I-B} & \texttt{CPLEX MIP} & 11/33 & 13/33 & 0.158 & 85.08 & 120.05 & 57.55 \\
+ILP & \texttt{POP-I-B} & \texttt{CPLEX MIP} & 9/33 & 13/33 & 0.161 & 88.89 & 120.04 & 57.61 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Hình~\ref{fig:cactus_plot} trình bày biểu đồ xương rồng (cactus / survival plot) của tất cả 22 cấu hình bộ giải, và Hình~\ref{fig:runtime_comparison} so sánh phân phối thời gian chạy theo 8 nhóm chiến lược giải (tách bạch rõ \texttt{POP/POPH} với \texttt{ASS-S-B} và bổ sung đầy đủ \texttt{CPLEX CP}). Ba quan sát quan trọng được rút ra từ đối sánh liên họ:
+\begin{enumerate}
+    \item \textbf{Thứ tự xếp hạng phân tầng rõ rệt trên 33 đồ thị \texttt{GEOM}:} Các đường trung vị trên Hình~\ref{fig:runtime_comparison} xếp thành bậc thang đơn điệu từ nhanh nhất đến chậm nhất: \texttt{POP/POPH Incremental} (\textbf{30/33} tối ưu, trung vị $\approx 0.36$\,s; riêng \texttt{POP-S-B} là 0.28\,s) $>$ \texttt{POP/POPH Multi-shot} (29/33) $>$ \texttt{OR-Tools CP-SAT} (\textbf{25/33}, trung vị 1.53\,s) $>$ \texttt{CPLEX CP} (21/33, trung vị 16.05\,s) $\approx$ \texttt{ASS-S-B Incremental} (21/33) $>$ \texttt{ASS-S-B Multi-shot} (21/33) $>$ \texttt{Gurobi ILP} (tốt nhất 18/33) $>$ \texttt{CPLEX MIP} (tốt nhất 11/33).
+    \item \textbf{CP vượt trội ILP nhưng vẫn xếp sau SAT mã hóa thứ tự:} Mô hình CP biến nguyên trực tiếp có chi phí khởi tạo gần như bằng 0 (0.004\,s--0.005\,s) và khai thác lan truyền miền hiệu quả, giúp \texttt{OR-Tools CP-SAT} đạt 25/33 bài tối ưu (vượt toàn bộ họ \texttt{ASS-S-B}) và \texttt{CPLEX CP} đạt 21/33 tối ưu với 27/33 Match UB. Tuy nhiên, \texttt{POP-S-B (incremental)} vẫn giải nhiều hơn \texttt{CP-SAT} tới 5 đồ thị khó và có trung vị thời gian nhanh hơn \textbf{5.5$\times$} (0.28\,s so với 1.53\,s).
+    \item \textbf{Hạn chế của Quy hoạch Tuyến tính Nguyên (ILP) trên BCP:} Cả \texttt{Gurobi} lẫn \texttt{CPLEX MIP} đều gặp khó khăn trên các đồ thị cỡ vừa và lớn (trung vị chạm ngưỡng 95\,s--120\,s) do phép nới lỏng tuyến tính (LP relaxation) của các mô hình tô màu băng thông có khoảng cách nguyên (integrality gap) lớn, khiến cây Nhánh-cận mở rộng chậm. Đáng chú ý, trên cùng bộ giải Gurobi, \texttt{ASS-I-B} chứng minh tối ưu nhiều bài hơn \texttt{POP-I-B}/\texttt{POPH-I-B} (18/33 so với 11--12/33), nhưng \texttt{POP-I-B} lại thu được cận trên trung bình chặt hơn (52.91 so với 55.21) nhờ kích thước ràng buộc gọn hơn.
+\end{enumerate}
+
+\begin{figure}[pos=htbp]
+\centering
+\includegraphics[width=\textwidth]{cactus_plot.pdf}
+\caption{Biểu đồ Cactus biểu diễn số lượng đồ thị \texttt{GEOM} giải tối ưu theo tổng thời gian chạy (thang logarit, giới hạn 120\,s) giữa các biến thể \texttt{ASS-S-B} (trái), \texttt{POP-S-B}/\texttt{POPH-S-B} (giữa), và các phương pháp cơ sở ILP/CP (phải).}
+\label{fig:cactus_plot}
+\end{figure}
+
+\begin{figure}[pos=htbp]
+\centering
+\includegraphics[width=\textwidth]{runtime_comparison.pdf}
+\caption{Phân phối tổng thời gian chạy (mã hóa cộng giải, thang logarit, timeout 120\,s) giữa 8 nhóm chiến lược giải trên 33 đồ thị \texttt{GEOM}, kèm chú thích số lượng bài chứng minh được tối ưu.}
+\label{fig:runtime_comparison}
+\end{figure}
+
+\section{Kết luận (Conclusion)}
+Trong nghiên cứu này, chúng tôi đã cài đặt và đánh giá toàn diện các phương pháp mã hóa SAT cho Bài toán Tô màu Băng thông trên 33 đồ thị chuẩn \texttt{GEOM} (726 lượt chạy, timeout 120\,s), tái hiện và mở rộng khung nghiên cứu của Faber, Jabrayilov và Mutzel \cite{Faber2024SAT}. Kết hợp các phân tích về SAT gán màu (\texttt{ASS-S-B}), SAT thứ tự từng phần (\texttt{POP-S-B}, \texttt{POPH-S-B}) và các mô hình cơ sở ILP/CP, chúng tôi rút ra bốn kết luận chính:
+\begin{enumerate}
+    \item \textbf{Hiệu quả của các mã hóa AMO tuyến tính trong \texttt{ASS-S-B}:} Các phương pháp AMO tuyến tính---đặc biệt là \texttt{commander}, \texttt{product} và \texttt{seqcounter}---giúp giảm số lượng mệnh đề trung bình của \texttt{ASS-S-B} tới \textbf{33.8\%} so với mã hóa \texttt{pairwise} ngây thơ. Trong giới hạn 120\,s, cả 10 biến thể \texttt{ASS-S-B} đều đạt 21/33 tối ưu, trong đó \texttt{ASS-S-B (commander, incremental)} dẫn đầu họ với tốc độ trên 21 bài chung đạt 6.288\,s (\textbf{nhanh hơn 2.65$\times$} so với \texttt{pairwise}) và cận trên trung bình tốt nhất (47.97).
+    \item \textbf{Đột phá của mã hóa thứ tự từng phần (\texttt{POP-S-B}) so với \texttt{ASS-S-B}, CP và ILP:} Bất chấp các tối ưu hóa về AMO, số mệnh đề băng thông $\mathcal{O}(k |E| (2\bar{d} - 1))$ vẫn là nút thắt cấu trúc chi phối của \texttt{ASS-S-B} trên đồ thị dày. Nhờ mã hóa điều kiện tách khoảng chỉ với $\mathcal{O}(k(|V| + |E|))$ mệnh đề hoàn toàn độc lập với $\bar{d}$, \texttt{POP-S-B (incremental)} giảm \textbf{8.6$\times$--13.0$\times$} số mệnh đề, chứng minh tối ưu tới \textbf{30/33 đồ thị} trong 120\,s (đạt \textbf{33/33 Match UB}, kể cả $UB = 84$ trên \texttt{GEOM120b}), chạy \textbf{nhanh hơn 31.8$\times$--84.1$\times$} so với \texttt{ASS-S-B} trên 21 bài chung, và vượt xa \texttt{OR-Tools CP-SAT} (25/33), \texttt{CPLEX CP} (21/33), \texttt{Gurobi ILP} (18/33) và \texttt{CPLEX MIP} (11/33).
+    \item \textbf{Mô hình thuần \texttt{POP-S-B} (4-CNF) vượt trội mô hình lai \texttt{POPH-S-B} (3-CNF):} \texttt{POP-S-B} dùng ít hơn một nửa số biến và ít hơn \textbf{2.21$\times$} số mệnh đề, chứng minh tối ưu nhiều bài hơn (30/33 so với 27/33 ở chế độ Incremental) và chạy \textbf{nhanh hơn 1.36$\times$--1.82$\times$} trên 27 bài giải chung nhờ cơ chế hai literal canh gác của \texttt{CaDiCaL}.
+    \item \textbf{Sức mạnh nhất quán của chiến lược Incremental SAT:} Siết chặt ngưỡng màu bằng mệnh đề đơn ($\neg y_{v, k}$ trong \texttt{POP}/\texttt{POPH} và $\neg x_{v, c}$ trong \texttt{ASS-S-B}) cắt giảm từ \textbf{18.7$\times$--25.8$\times$} chi phí sinh CNF trong Python, tăng tốc tổng thời gian giải lên \textbf{1.47$\times$--1.96$\times$} trên các bài giải chung nhờ bảo toàn kho mệnh đề xung đột học được cùng điểm hoạt động VSIDS, đồng thời cho cận trên chặt nhất trên toàn bộ bộ dữ liệu.
+\end{enumerate}
+
+\section*{Tính sẵn có của Dữ liệu và Mã nguồn (Data Availability)}
+Toàn bộ mã nguồn, bộ dữ liệu chuẩn (\texttt{GEOM}), nhật ký thực nghiệm và kịch bản vẽ biểu đồ đều được công bố công khai tại: \url{https://github.com/dxbang1383/BCP}.
+
+\bibliographystyle{cas-model2-names}
+\bibliography{references}
+
+\end{document}

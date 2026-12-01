@@ -1,4 +1,7 @@
 % Template Báo cáo BTL số 2 theo chuẩn nhà xuất bản Elsevier (cas-sc)
+\makeatletter
+\@namedef{ver@stfloats.sty}{2017/03/27}
+\makeatother
 \documentclass[a4paper,fleqn]{cas-sc}
 \usepackage[numbers]{natbib}
 \usepackage{amsmath,amssymb,amsfonts}
@@ -8,6 +11,9 @@
 \usepackage{hyperref}
 \usepackage[utf8]{inputenc}
 \usepackage[T5]{fontenc}
+\renewcommand{\rmdefault}{cmr}
+\renewcommand{\sfdefault}{cmss}
+\renewcommand{\ttdefault}{cmtt}
 
 \begin{document}
 \let\WriteBookmarks\relax
@@ -15,7 +21,7 @@
 \def\textpagefraction{.001}
 
 \shorttitle{SAT Encodings for the Bandwidth Coloring Problem on GEOM Instances}
-\shortauthors{Group Project - Modern Issues in Computer Science}
+\shortauthors{Đỗ Xuân Bằng, Tô Đức Anh, Trần Đức Diễn}
 
 \title [mode = title]{SAT Encodings for the Bandwidth Coloring Problem}
 
@@ -204,72 +210,106 @@ Because adding permanent unit clauses monotonically restricts the search space a
 
 \section{Exact Mathematical and Constraint Programming Baselines}
 % [Thành viên 3 phụ trách: Mô hình ILP (ASS-I-B, POP-I-B, POPH-I-B) và CP / CP-SAT]
+To objectively benchmark our SAT encodings against established exact optimization paradigms, we implement six Integer Linear Programming (ILP) configurations following Faber et al.~\cite{Faber2024SAT} (on two commercial solvers, \texttt{Gurobi} and \texttt{IBM ILOG CPLEX MIP}) alongside two Constraint Programming (CP) models on \texttt{OR-Tools CP-SAT} and \texttt{IBM ILOG CPLEX CP Optimizer} (\texttt{src/exact\_baselines/}). All baselines share the exact same initial bounds $[L(G), H(G)]$ and independent solution validator (\texttt{validator.py}).
+
+\subsection{Integer Linear Programming (ILP) Formulations}
+Let $H = H(G)$ denote the initial greedy upper bound. All three ILP formulations are warm-started with the DSatur greedy coloring:
+
+\paragraph{1. Assignment Model (\texttt{ASS-I-B}).}
+Using binary variables $x_{v, i} \in \{0, 1\}$ ($x_{v, i} = 1 \iff c(v) = i$) and a continuous span variable $z \in [0, H]$:
+\begin{align}
+    \min \quad & z \tag{3a} \\
+    \text{s.t.} \quad & \sum_{i=1}^{H} x_{v, i} = 1 && \forall v \in V, \tag{3b} \\
+    & z \ge i \cdot x_{v, i} && \forall v \in V, \forall i \in \{1, \dots, H\}, \tag{3c} \\
+    & x_{u, i} + x_{v, j} \le 1 && \forall e = \{u, v\} \in E, \forall i, j \in \{1, \dots, H\} : |i - j| < d(e). \tag{3d}
+\end{align}
+
+\paragraph{2. Partial-Ordering Model (\texttt{POP-I-B}).}
+Using binary order variables $y_{v, i} \in \{0, 1\}$ ($y_{v, i} = 1 \iff c(v) > i$) and global span indicators $y_{q, i} \in \{0, 1\}$ ($y_{q, i} = 1 \iff z_{\max} > i$), with boundary conventions $y_{v, H} = y_{q, H} = 0$, $y_{w, j} \equiv 1$ for $j < 1$, and $y_{w, j} \equiv 0$ for $j > H$:
+\begin{align}
+    \min \quad & 1 + \sum_{i=1}^{H} y_{q, i} \tag{4a} \\
+    \text{s.t.} \quad & y_{v, i} \ge y_{v, i+1}, \quad y_{q, i} \ge y_{q, i+1}, \quad y_{q, i} \ge y_{v, i} && \forall v \in V, \forall i \in \{1, \dots, H-1\}, \tag{4b} \\
+    & (y_{u, i-1} - y_{u, i}) + (y_{v, i - d(e)} - y_{v, i + d(e) - 1}) \le 1 && \forall e = \{u, v\} \in E, \forall i \in \{1, \dots, H\}. \tag{17}
+\end{align}
+
+\paragraph{3. Hybrid Partial-Ordering Model (\texttt{POPH-I-B}).}
+Combines both $x_{v, i}$ and $y_{v, i}$ via the channeling equalities $x_{v, 1} = 1 - y_{v, 1}$ and $x_{v, i} = y_{v, i-1} - y_{v, i}$ ($\forall i \in \{2, \dots, H\}$), simplifying the bandwidth separation constraint~(17) to:
+\begin{equation}
+    x_{u, i} + y_{v, i - d(e)} - y_{v, i + d(e) - 1} \le 1 \quad \forall e = \{u, v\} \in E, \forall i \in \{1, \dots, H\}. \tag{18}
+\end{equation}
+
+\subsection{Constraint Programming (CP / CP-SAT) Model}
+Unlike SAT and ILP, which binarize the color domain, our CP formulation directly declares an integer variable $c(v) \in \{1, \dots, H(G)\}$ for each vertex $v \in V$ and an objective variable $z_{\max} \in \{1, \dots, H(G)\}$:
+\begin{equation}
+    \min \; z_{\max} \quad \text{s.t.} \quad |c(u) - c(v)| \ge d(u, v) \;\; \forall \{u, v\} \in E, \quad 1 \le c(v) \le z_{\max} \le H(G) \;\; \forall v \in V.
+\end{equation}
+This model is executed on \texttt{OR-Tools CP-SAT} (via \texttt{AddAbsEquality}) and \texttt{IBM ILOG CPLEX CP Optimizer} (via \texttt{DOcplex CP}).
 
 \section{Experimental Evaluation on 33 GEOM Instances}
 
 \subsection{Experimental Setup}
-All experiments were executed across the complete suite of 33 \texttt{GEOM} instances under a uniform hard wall-clock timeout of \textbf{20 seconds per instance}, yielding 726 benchmark runs across 22 solver configurations (10 \texttt{ASS-S-B} variants, 4 \texttt{POP-S-B}/\texttt{POPH-S-B} variants, 6 ILP configurations on Gurobi and CPLEX MIP, and 2 CP solvers on OR-Tools CP-SAT and CPLEX CP Optimizer) logged in \texttt{results/raw\_logs/benchmark.csv}. All SAT encodings were solved using \texttt{CaDiCaL} (\texttt{cadical153} via PySAT) inside an isolated child process with inter-process pipe streaming so that hard timeouts preempt native C++ SAT calls accurately while preserving the best validated coloring $(LB, UB)$ found prior to termination.
+All experiments were executed across the complete suite of 33 \texttt{GEOM} instances under a uniform hard wall-clock timeout of \textbf{120 seconds (2 minutes) per instance}, yielding 726 benchmark runs across 22 solver configurations (10 \texttt{ASS-S-B} variants, 4 \texttt{POP-S-B}/\texttt{POPH-S-B} variants, 6 ILP configurations on Gurobi and CPLEX MIP, and 2 CP solvers on OR-Tools CP-SAT and CPLEX CP Optimizer) stored in three standardized log files under \texttt{results/raw\_logs/} (\texttt{benchmark\_ass.csv}, \texttt{benchmark\_pop.csv}, and \texttt{benchmark\_baselines.csv}). All SAT encodings were solved using \texttt{CaDiCaL} (\texttt{cadical153} via PySAT) inside an isolated child process with inter-process pipe streaming so that hard timeouts preempt native C++ SAT calls accurately while preserving the best validated coloring $(LB, UB)$ found prior to termination.
 
 \subsection{Evaluation of \texttt{ASS-S-B}: Impact of AMO Encodings and Solving Modes}
 % [Thành viên 1 phụ trách phân tích thực nghiệm ASS-S-B, 5 biến thể AMO và so sánh kích thước mã hóa]
-Table~\ref{tab:ass_amo_summary} reports the aggregate performance of all ten \texttt{ASS-S-B} configurations (5 AMO encodings $\times$ 2 solving modes) over the 33 \texttt{GEOM} instances, alongside the average runtime on the 15 instances solved optimally by every \texttt{ASS-S-B} configuration.
+Table~\ref{tab:ass_amo_summary} reports the aggregate performance of all ten \texttt{ASS-S-B} configurations (5 AMO encodings $\times$ 2 solving modes) over the 33 \texttt{GEOM} instances under the 120\,s timeout, alongside the average runtime on the 21 instances solved optimally by every \texttt{ASS-S-B} configuration (``Common 21'').
 
 \begin{table}[pos=htbp]
 \centering
-\caption{Aggregate performance of the 10 \texttt{ASS-S-B} configurations (5 AMO encodings $\times$ 2 solving modes) on all 33 \texttt{GEOM} instances (20\,s timeout, \texttt{CaDiCaL 1.5.3}). ``Opt'' denotes proven optimality ($LB = UB$); ``Match UB'' counts instances whose best found span equals the known optimum in Table~5 of \cite{Faber2024SAT}; ``Common 15 (s)'' is mean total runtime on the 15 instances solved by all 10 variants.}
+\caption{Aggregate performance of the 10 \texttt{ASS-S-B} configurations (5 AMO encodings $\times$ 2 solving modes) on all 33 \texttt{GEOM} instances (120\,s timeout, \texttt{CaDiCaL 1.5.3}). ``Opt'' denotes proven optimality ($LB = UB$); ``Match UB'' counts instances whose best found span matches or improves upon the reference upper bound in Table~5 of \cite{Faber2024SAT}; ``Common 21 (s)'' is mean total runtime on the 21 instances solved by all 10 variants.}
 \label{tab:ass_amo_summary}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccccccc}
 \toprule
-\textbf{Mode} & \textbf{AMO Encoding} & \textbf{Opt} & \textbf{Match UB} & \textbf{Mean Vars} & \textbf{Mean Clauses} & \textbf{Enc (s)} & \textbf{Total (s)} & \textbf{Common 15 (s)} & \textbf{Mean UB} \\
+\textbf{Mode} & \textbf{AMO Encoding} & \textbf{Opt} & \textbf{Match UB} & \textbf{Mean Vars} & \textbf{Mean Clauses} & \textbf{Enc (s)} & \textbf{Total (s)} & \textbf{Common 21 (s)} & \textbf{Mean UB} \\
 \midrule
-Incremental & Pairwise    & 16/33 & 20/33 & 5,416.7  & 655,829.0 & 0.292 & 11.251 & 1.181 & 48.58 \\
-Incremental & SeqCounter  & 16/33 & 21/33 & 10,763.3 & 433,995.7 & 0.211 & 11.129 & 0.895 & 48.58 \\
-Incremental & Binary      & 16/33 & 22/33 & 5,878.5  & 454,688.1 & 0.222 & 10.964 & 0.937 & 48.52 \\
-Incremental & Commander   & \textbf{17/33} & \textbf{24/33} & 8,089.1  & 436,565.7 & 0.210 & \textbf{10.945} & \textbf{0.743} & \textbf{48.48} \\
-Incremental & Product     & 16/33 & 23/33 & 6,655.5  & \textbf{433,949.9} & \textbf{0.204} & 11.274 & 0.909 & 48.58 \\
+Incremental & Pairwise    & 21/33 & 23/33 & 5,416.7  & 655,829.0 & 0.283 & 54.253 & 16.657 & 48.12 \\
+Incremental & SeqCounter  & 21/33 & 25/33 & 10,763.3 & 433,995.7 & 0.202 & 50.383 & 10.582 & 48.00 \\
+Incremental & Binary      & 21/33 & 25/33 & 5,878.5  & 454,688.1 & 0.212 & 50.163 & 10.236 & 48.06 \\
+Incremental & Commander   & \textbf{21/33} & 25/33 & 8,089.1  & 436,565.7 & 0.205 & \textbf{47.650} & \textbf{6.288} & \textbf{47.97} \\
+Incremental & Product     & 21/33 & \textbf{26/33} & 6,655.5  & \textbf{433,949.9} & \textbf{0.200} & 50.852 & 11.319 & 48.06 \\
 \midrule
-Multi-shot  & Pairwise    & 15/33 & 19/33 & \textbf{5,346.7}  & 645,696.5 & 3.669 & 11.734 & 1.771 & 51.27 \\
-Multi-shot  & SeqCounter  & 16/33 & 22/33 & 10,623.3 & 428,999.8 & 2.880 & 11.455 & 1.472 & 49.94 \\
-Multi-shot  & Binary      & 16/33 & 20/33 & 5,800.6  & 448,994.4 & 3.456 & 11.457 & 1.535 & 51.61 \\
-Multi-shot  & Commander   & 16/33 & 20/33 & 7,974.2  & 431,530.8 & 3.316 & 11.383 & 1.494 & 51.18 \\
-Multi-shot  & Product     & 16/33 & 21/33 & 6,566.7  & 428,863.8 & 3.438 & 11.585 & 1.629 & 51.39 \\
+Multi-shot  & Pairwise    & 21/33 & \textbf{26/33} & \textbf{5,346.7}  & 645,696.5 & 5.291 & 55.042 & 17.894 & 48.15 \\
+Multi-shot  & SeqCounter  & 21/33 & \textbf{26/33} & 10,623.3 & 428,999.8 & 3.925 & 51.538 & 12.399 & 48.18 \\
+Multi-shot  & Binary      & 21/33 & 24/33 & 5,800.6  & 448,994.4 & 5.475 & 53.137 & 14.910 & 48.09 \\
+Multi-shot  & Commander   & 21/33 & 25/33 & 7,974.2  & 431,530.8 & 5.122 & 50.504 & 10.774 & 48.24 \\
+Multi-shot  & Product     & 21/33 & 25/33 & 6,566.7  & 428,863.8 & 5.018 & 52.851 & 14.460 & 48.18 \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-From Table~\ref{tab:ass_amo_summary} and our benchmark logs, four key empirical conclusions emerge for \texttt{ASS-S-B}:
+From Table~\ref{tab:ass_amo_summary} and our 120\,s benchmark logs, four key empirical conclusions emerge for \texttt{ASS-S-B}:
 
 \begin{enumerate}
     \item \textbf{Substantial Clause Reduction from Linear AMO Encodings:} Although \texttt{pairwise} uses zero auxiliary variables (mean 5,416.7 variables in incremental mode), its quadratic $\mathcal{O}(k^2)$ AMO constraints inflate the average formula size to \textbf{655,829 clauses}---reaching \textbf{2,633,610 clauses} on \texttt{GEOM120b}. Replacing \texttt{pairwise} with any linear or log-linear AMO encoding eliminates over 200,000 clauses on average (\textbf{33.8\% reduction} for \texttt{product} at 433,950 clauses and \texttt{seqcounter} at 433,996 clauses). Notably, \texttt{product} matches the minimal clause count of \texttt{seqcounter} while introducing \textbf{38.2\% fewer total variables} (6,655.5 vs.\ 10,763.3).
-    \item \textbf{Incremental SAT Dramatically Cuts Encoding Overhead and Improves Incumbent Quality:} Under \texttt{multi-shot} search, repeatedly reconstructing the large \texttt{ASS-S-B} CNF formula consumes \textbf{2.88\,s--3.67\,s} on average (roughly 25\%--31\% of total runtime). Switching to \texttt{incremental} SAT reduces mean encoding time by \textbf{13$\times$--17$\times$} down to \textbf{0.20\,s--0.29\,s}, leaving significantly more of the 20\,s budget for CDCL search. Consequently, incremental mode runs \textbf{1.50$\times$--2.01$\times$ faster} on the 15 commonly solved instances (e.g., \texttt{commander} drops from 1.494\,s to 0.743\,s) and lowers the mean final upper bound across all 33 graphs from 49.94--51.61 down to \textbf{48.48--48.58}.
-    \item \textbf{Commander (Incremental) Performs Best Among \texttt{ASS-S-B} Variants:} Across all ten \texttt{ASS-S-B} configurations, \texttt{ASS-S-B (commander, incremental)} achieves the highest number of proven optima (\textbf{17/33}, being the only \texttt{ASS-S-B} variant to prove optimality on \texttt{GEOM110} in 18.13\,s), the lowest mean runtime (10.945\,s overall; 0.743\,s on the common 15), and the best average upper bound (48.48). In contrast, \texttt{pairwise (multi-shot)} is the weakest configuration (15/33 optimal), failing to prove \texttt{GEOM60b} within 20\,s ($UB = 42$) whereas all other nine \texttt{ASS-S-B} variants prove \texttt{GEOM60b} optimal at $UB = 41$ (fastest with \texttt{incremental binary} in 7.25\,s).
-    \item \textbf{Gap Between Finding Optimal Colorings and Proving UNSAT:} A striking observation in Table~\ref{tab:ass_amo_summary} is the gap between ``Opt'' and ``Match UB''. For instance, \texttt{incremental commander} discovers a valid coloring matching the exact known optimum on \textbf{24/33 instances}---including \texttt{GEOM50a} ($UB = 50$), \texttt{GEOM60a} ($UB = 50$), \texttt{GEOM70b}, \texttt{GEOM80a}, \texttt{GEOM90a}, \texttt{GEOM100}, and \texttt{GEOM120}---yet times out while attempting to prove unsatisfiability at $k = \chi_{\text{BCP}}(G) - 1$.
+    \item \textbf{Incremental SAT Dramatically Cuts Encoding Overhead and Accelerates Solving:} Under \texttt{multi-shot} search, repeatedly reconstructing the large \texttt{ASS-S-B} CNF formula consumes \textbf{3.92\,s--5.48\,s} on average. Switching to \texttt{incremental} SAT reduces mean encoding time by \textbf{18.7$\times$--25.8$\times$} down to \textbf{0.20\,s--0.28\,s}. By preserving CDCL learned clauses and VSIDS scores, incremental mode runs consistently faster on the 21 commonly solved instances---most notably accelerating \texttt{commander} by \textbf{1.71$\times$} (from 10.774\,s to 6.288\,s) and \texttt{binary} by \textbf{1.46$\times$} (from 14.910\,s to 10.236\,s)---while lowering the global mean upper bound.
+    \item \textbf{Commander (Incremental) Performs Best Among \texttt{ASS-S-B} Variants:} While all ten \texttt{ASS-S-B} configurations prove optimality on \textbf{21/33 instances} within 120\,s, \texttt{ASS-S-B (commander, incremental)} leads across both speed and incumbent quality: it achieves the lowest overall mean runtime (\textbf{47.650\,s}, median 17.64\,s), the fastest Common-21 mean runtime at \textbf{6.288\,s}---\textbf{2.65$\times$ faster} than \texttt{pairwise (inc)} (16.657\,s) and \textbf{1.68$\times$ faster} than \texttt{seqcounter (inc)} (10.582\,s)---and the tightest mean upper bound (\textbf{47.97}).
+    \item \textbf{Gap Between Finding Optimal Colorings and Proving UNSAT:} The gap between ``Opt'' (\textbf{21/33}) and ``Match UB'' (\textbf{25--26/33}, led by \texttt{product inc}, \texttt{pairwise multi}, and \texttt{seqcounter multi}) shows that \texttt{ASS-S-B} discovers optimal colorings on 4--5 additional dense graphs yet exhausts the 120\,s budget attempting to prove unsatisfiability at $k = \chi_{\text{BCP}}(G) - 1$.
 \end{enumerate}
 
-Table~\ref{tab:ass_group_breakdown} further disaggregates incremental \texttt{ASS-S-B} performance across the nine \texttt{GEOM} groups. All five AMO variants achieve 100\% optimality on the sparse and small groups \texttt{GEOM[20-50]} (0.04\,s--0.07\,s), \texttt{GEOM[20b-50b]} (0.53\,s--0.80\,s), and \texttt{GEOM[60-90]} (1.70\,s--3.44\,s), as well as 3/4 on \texttt{GEOM[20a-50a]} (only \texttt{GEOM50a} times out on the final UNSAT proof at $k=49$). However, performance degrades sharply on dense graphs (\texttt{GEOM[60a-90a]}, \texttt{GEOM[100a-120a]}, \texttt{GEOM[100b-120b]}), where 0/10 instances are proved optimal within 20\,s regardless of the AMO encoding.
+Table~\ref{tab:ass_group_breakdown} disaggregates incremental \texttt{ASS-S-B} performance across the nine \texttt{GEOM} groups. All five AMO variants achieve 100\% optimality on the first four sparse and small groups (\texttt{GEOM[20-50]}, \texttt{GEOM[20a-50a]}, \texttt{GEOM[20b-50b]}, and \texttt{GEOM[60-90]}), solve 1/4 on \texttt{GEOM[60a-90a]}, 2/4 on \texttt{GEOM[60b-90b]}, and 2/3 on \texttt{GEOM[100-120]}. However, on the two largest dense groups (\texttt{GEOM[100a-120a]} and \texttt{GEOM[100b-120b]}), every \texttt{ASS-S-B} variant solves \textbf{0/6} instances within 120\,s regardless of the AMO encoding.
 
 \begin{table}[pos=htbp]
 \centering
-\caption{Group-level breakdown of incremental \texttt{ASS-S-B} across the nine \texttt{GEOM} groups (proven optima / group size, with mean total runtime in seconds in parentheses).}
+\caption{Group-level breakdown of incremental \texttt{ASS-S-B} across the nine \texttt{GEOM} groups within 120\,s (proven optima / group size, with mean total runtime in seconds in parentheses).}
 \label{tab:ass_group_breakdown}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccc}
 \toprule
 \textbf{Instance Group} & \textbf{Pairwise} & \textbf{SeqCounter} & \textbf{Binary} & \textbf{Commander} & \textbf{Product} \\
 \midrule
-\texttt{GEOM[20-50]} (4)     & 4/4 (0.07\,s)  & 4/4 (0.04\,s)  & 4/4 (0.04\,s)  & 4/4 (0.04\,s)  & 4/4 (0.05\,s)  \\
-\texttt{GEOM[20a-50a]} (4)   & 3/4 (5.26\,s)  & 3/4 (5.30\,s)  & 3/4 (5.23\,s)  & 3/4 (5.29\,s)  & 3/4 (5.22\,s)  \\
-\texttt{GEOM[20b-50b]} (4)   & 4/4 (0.66\,s)  & 4/4 (0.80\,s)  & 4/4 (0.70\,s)  & 4/4 (0.76\,s)  & 4/4 (0.53\,s)  \\
-\texttt{GEOM[60-90]} (4)     & 4/4 (3.44\,s)  & 4/4 (2.22\,s)  & 4/4 (2.55\,s)  & 4/4 (1.70\,s)  & 4/4 (2.61\,s)  \\
-\texttt{GEOM[60a-90a]} (4)   & 0/4 (20.02\,s) & 0/4 (20.02\,s) & 0/4 (20.02\,s) & 0/4 (20.02\,s) & 0/4 (20.02\,s) \\
-\texttt{GEOM[60b-90b]} (4)   & 1/4 (18.26\,s) & 1/4 (18.35\,s) & 1/4 (16.83\,s) & 1/4 (17.88\,s) & 1/4 (19.50\,s) \\
-\texttt{GEOM[100-120]} (3)   & 0/3 (20.03\,s) & 0/3 (20.02\,s) & 0/3 (20.02\,s) & \textbf{1/3 (19.39\,s)} & 0/3 (20.02\,s) \\
-\texttt{GEOM[100a-120a]} (3) & 0/3 (20.06\,s) & 0/3 (20.04\,s) & 0/3 (20.04\,s) & 0/3 (20.04\,s) & 0/3 (20.04\,s) \\
-\texttt{GEOM[100b-120b]} (3) & 0/3 (20.07\,s) & 0/3 (20.05\,s) & 0/3 (20.05\,s) & 0/3 (20.05\,s) & 0/3 (20.04\,s) \\
+\texttt{GEOM[20-50]} (4)     & 4/4 (0.06\,s)   & 4/4 (0.04\,s)   & 4/4 (0.04\,s)   & \textbf{4/4 (0.04\,s)}  & 4/4 (0.04\,s)   \\
+\texttt{GEOM[20a-50a]} (4)   & 4/4 (14.40\,s)  & 4/4 (9.40\,s)   & 4/4 (8.95\,s)   & \textbf{4/4 (5.28\,s)}  & 4/4 (9.44\,s)   \\
+\texttt{GEOM[20b-50b]} (4)   & 4/4 (0.68\,s)   & 4/4 (0.73\,s)   & 4/4 (0.63\,s)   & 4/4 (0.70\,s)           & \textbf{4/4 (0.48\,s)} \\
+\texttt{GEOM[60-90]} (4)     & 4/4 (3.20\,s)   & 4/4 (2.01\,s)   & 4/4 (2.26\,s)   & \textbf{4/4 (1.57\,s)}  & 4/4 (2.43\,s)   \\
+\texttt{GEOM[60a-90a]} (4)   & 1/4 (108.52\,s) & 1/4 (99.60\,s)  & 1/4 (101.35\,s) & \textbf{1/4 (95.97\,s)} & 1/4 (100.20\,s) \\
+\texttt{GEOM[60b-90b]} (4)   & 2/4 (82.07\,s)  & 2/4 (77.66\,s)  & 2/4 (70.91\,s)  & \textbf{2/4 (70.09\,s)} & 2/4 (76.91\,s)  \\
+\texttt{GEOM[100-120]} (3)   & 2/3 (78.09\,s)  & 2/3 (61.53\,s)  & 2/3 (66.17\,s)  & \textbf{2/3 (52.56\,s)} & 2/3 (66.61\,s)  \\
+\texttt{GEOM[100a-120a]} (3) & 0/3 (120.06\,s) & 0/3 (120.04\,s) & 0/3 (120.04\,s) & 0/3 (120.04\,s)         & 0/3 (120.04\,s) \\
+\texttt{GEOM[100b-120b]} (3) & 0/3 (120.06\,s) & 0/3 (120.05\,s) & 0/3 (120.05\,s) & 0/3 (120.05\,s)         & 0/3 (120.04\,s) \\
 \midrule
-\textbf{Total (33)}          & \textbf{16/33} & \textbf{16/33} & \textbf{16/33} & \textbf{17/33} & \textbf{16/33} \\
+\textbf{Total (33)}          & \textbf{21/33}  & \textbf{21/33}  & \textbf{21/33}  & \textbf{21/33}          & \textbf{21/33}  \\
 \bottomrule
 \end{tabular}%
 }
@@ -285,35 +325,124 @@ Figure~\ref{fig:encoding_scaling} illustrates why changing the AMO encoding alon
 \begin{figure}[pos=htbp]
 \centering
 \includegraphics[width=\textwidth]{encoding_scaling.pdf}
-\caption{SAT encoding-size scaling (mean number of variables and clauses on a log scale vs.\ vertex count $|V|$) comparing \texttt{ASS-S-B (pairwise)}, \texttt{ASS-S-B (seqcounter)}, \texttt{POP-S-B}, and \texttt{POPH-S-B} across the 33 \texttt{GEOM} instances.}
+\caption{SAT encoding-size scaling (median number of variables and clauses on a log scale vs.\ vertex count $|V|$) comparing \texttt{ASS-S-B (pairwise)}, \texttt{ASS-S-B (seqcounter)}, \texttt{POP-S-B}, and \texttt{POPH-S-B} across the 33 \texttt{GEOM} instances.}
 \label{fig:encoding_scaling}
 \end{figure}
 
-Figure~\ref{fig:cactus_plot} presents the cactus (survival) plots across all solver families. In the left panel, all ten \texttt{ASS-S-B} curves rise together quickly on the easy sparse instances ($< 1$\,s) and plateau between 15 and 17 solved instances within 20\,s, with the incremental curves consistently sitting to the left of their multi-shot counterparts. Comparing the left and middle panels confirms the central thesis of \cite{Faber2024SAT}: eliminating the $\bar{d}$ factor in clause size enables \texttt{POP-S-B} and \texttt{POPH-S-B} to prove optimality on \textbf{26/33 instances} within 20\,s (for example, \texttt{POP-S-B incremental} proves \texttt{GEOM60a} optimal in 0.33\,s, whereas every \texttt{ASS-S-B} variant times out at 20\,s). Finally, Figure~\ref{fig:runtime_comparison} shows the overall runtime distribution across solving paradigms, where incremental SAT achieves the strongest overall profile (26/33 optimal with the lowest median runtime), outperforming multi-shot SAT (26/33 optimal, higher median due to re-encoding), OR-Tools CP-SAT (21/33), CPLEX CP (17/33), Gurobi ILP (14/33), and CPLEX MIP (10/33).
+\subsection{Evaluation of Partial-Ordering Encodings (\texttt{POP-S-B} and \texttt{POPH-S-B})}
+% [Thành viên 2 phụ trách phân tích thực nghiệm POP-S-B, POPH-S-B và so sánh Multi-shot vs. Incremental SAT]
+We next evaluate the four partial-ordering SAT configurations---\texttt{POP-S-B} and \texttt{POPH-S-B} under both \texttt{incremental} and \texttt{multi-shot} descending linear search within 120\,s. Table~\ref{tab:pop_summary} summarizes their aggregate metrics across all 33 \texttt{GEOM} instances, including mean runtime on the 27 instances solved to proven optimality by all four partial-ordering variants (``Common 27'') and on the 21 instances solved by all \texttt{ASS-S-B} variants (``Common 21''). Table~\ref{tab:pop_group_breakdown} reports the group-level breakdown across the nine \texttt{GEOM} benchmark groups.
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Aggregate performance of the 4 partial-ordering SAT configurations (\texttt{POP-S-B} and \texttt{POPH-S-B} $\times$ 2 solving modes) on all 33 \texttt{GEOM} instances (120\,s timeout, \texttt{CaDiCaL 1.5.3}). ``Common 27 (s)'' is mean total runtime on the 27 instances solved optimally by all 4 partial-ordering configurations; ``Common 21 (s)'' is mean runtime on the 21 instances solved by all \texttt{ASS-S-B} configurations.}
+\label{tab:pop_summary}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccccccc}
+\toprule
+\textbf{Method} & \textbf{Mode} & \textbf{Opt} & \textbf{Match UB} & \textbf{Mean Vars} & \textbf{Mean Clauses} & \textbf{Enc (s)} & \textbf{Total (s)} & \textbf{Common 27 (s)} & \textbf{Common 21 (s)} & \textbf{Mean UB} \\
+\midrule
+\texttt{POP-S-B}  & Incremental & \textbf{30/33} & \textbf{33/33} & 5,416.7  & 50,612.2  & \textbf{0.036} & \textbf{20.507} & \textbf{1.532} & \textbf{0.198} & \textbf{47.45} \\
+\texttt{POP-S-B}  & Multi-shot  & 29/33          & 31/33          & \textbf{5,346.7}  & \textbf{50,042.2}  & 0.692          & 22.652          & 2.250          & 0.370          & 47.52 \\
+\texttt{POPH-S-B} & Incremental & 27/33          & 30/33          & 10,833.3 & 111,987.8 & 0.071          & 23.526          & 2.083          & 0.270          & 47.55 \\
+\texttt{POPH-S-B} & Multi-shot  & 28/33          & 32/33          & 10,693.3 & 110,707.6 & 1.557          & 23.937          & 4.092          & 0.767          & 47.48 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Group-level breakdown of \texttt{POP-S-B} and \texttt{POPH-S-B} under incremental and multi-shot solving across the nine \texttt{GEOM} groups within 120\,s (proven optima / group size, with mean total runtime in seconds in parentheses; best incremental \texttt{ASS-S-B (commander)} included for reference).}
+\label{tab:pop_group_breakdown}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Instance Group} & \textbf{\texttt{POP-S-B} (Inc)} & \textbf{\texttt{POP-S-B} (Multi)} & \textbf{\texttt{POPH-S-B} (Inc)} & \textbf{\texttt{POPH-S-B} (Multi)} & \textbf{\texttt{ASS-S-B} (Best Inc)} \\
+\midrule
+\texttt{GEOM[20-50]} (4)     & \textbf{4/4 (0.01\,s)}   & 4/4 (0.04\,s)   & 4/4 (0.02\,s)   & 4/4 (0.06\,s)   & 4/4 (0.04\,s)   \\
+\texttt{GEOM[20a-50a]} (4)   & \textbf{4/4 (0.08\,s)}   & 4/4 (0.16\,s)   & 4/4 (0.15\,s)   & 4/4 (0.31\,s)   & 4/4 (5.28\,s)   \\
+\texttt{GEOM[20b-50b]} (4)   & \textbf{4/4 (0.03\,s)}   & 4/4 (0.10\,s)   & 4/4 (0.05\,s)   & 4/4 (0.18\,s)   & 4/4 (0.70\,s)   \\
+\texttt{GEOM[60-90]} (4)     & \textbf{4/4 (0.06\,s)}   & 4/4 (0.19\,s)   & 4/4 (0.10\,s)   & 4/4 (0.44\,s)   & 4/4 (1.57\,s)   \\
+\texttt{GEOM[60a-90a]} (4)   & \textbf{4/4 (3.11\,s)}   & 4/4 (3.81\,s)   & 4/4 (4.66\,s)   & 4/4 (6.75\,s)   & 1/4 (95.97\,s)  \\
+\texttt{GEOM[60b-90b]} (4)   & \textbf{4/4 (6.51\,s)}   & 4/4 (9.79\,s)   & 4/4 (8.05\,s)   & 4/4 (17.54\,s)  & 2/4 (70.09\,s)  \\
+\texttt{GEOM[100-120]} (3)   & \textbf{3/3 (0.71\,s)}   & 3/3 (1.47\,s)   & 3/3 (1.38\,s)   & 3/3 (3.11\,s)   & 2/3 (52.56\,s)  \\
+\texttt{GEOM[100a-120a]} (3) & \textbf{2/3 (113.96\,s)} & 1/3 (119.39\,s) & 0/3 (120.02\,s) & 0/3 (120.02\,s) & 0/3 (120.04\,s) \\
+\texttt{GEOM[100b-120b]} (3) & \textbf{1/3 (97.83\,s)}  & 1/3 (109.54\,s) & 0/3 (120.02\,s) & 1/3 (106.46\,s) & 0/3 (120.05\,s) \\
+\midrule
+\textbf{Total (33)}          & \textbf{30/33 (20.51\,s)} & 29/33 (22.65\,s) & 27/33 (23.53\,s) & 28/33 (23.94\,s) & 21/33 (47.65\,s) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+A detailed examination of Tables~\ref{tab:pop_summary} and~\ref{tab:pop_group_breakdown} reveals four core insights regarding partial-ordering SAT encodings:
+
+\begin{enumerate}
+    \item \textbf{Dominance of Partial-Ordering over Assignment Encodings:} Within 120\,s, \texttt{POP-S-B (incremental)} proves optimality on \textbf{30/33 instances}---solving \textbf{9 more instances} than every \texttt{ASS-S-B} variant (21/33) with a mean runtime of only \textbf{20.51\,s} (median \textbf{0.28\,s}). On the 21 instances solved by all \texttt{ASS-S-B} variants, \texttt{POP-S-B (incremental)} achieves a mean runtime of \textbf{0.198\,s}, representing a \textbf{31.8$\times$ speedup} over the fastest assignment configuration (\texttt{incremental commander} at 6.288\,s) and an \textbf{84.1$\times$ speedup} over \texttt{incremental pairwise} (16.657\,s). As shown in Table~\ref{tab:pop_group_breakdown}, \texttt{POP-S-B (incremental)} solves 100\% of the first seven groups (27/27 graphs, including all of \texttt{GEOM[60a-90a]} in 3.11\,s, \texttt{GEOM[60b-90b]} in 6.51\,s, and \texttt{GEOM[100-120]} in 0.71\,s) and additionally proves optimality on 3/6 largest dense graphs (\texttt{GEOM110a}, \texttt{GEOM120a}, and \texttt{GEOM100b}).
+    \item \textbf{Pure \texttt{POP-S-B} Outperforms Hybrid \texttt{POPH-S-B}:} Although \texttt{POPH-S-B} reduces bandwidth edge constraints from 4-CNF~(19) to 3-CNF~(20), it requires twice as many variables (10,833.3 vs.\ 5,416.7) and \textbf{2.21$\times$ more clauses} (111,987.8 vs.\ 50,612.2) due to the channeling clauses~(16a)--(16e) and directed edge clauses. Empirically, \texttt{POP-S-B (incremental)} proves more optima (\textbf{30/33} vs.\ 27/33 for \texttt{POPH-S-B incremental}) and runs faster across all 27 commonly solved instances: \textbf{1.36$\times$ faster} in incremental mode (1.532\,s vs.\ 2.083\,s) and \textbf{1.82$\times$ faster} in multi-shot mode (2.250\,s vs.\ 4.092\,s). This confirms that modern CDCL two-watched-literal propagation handles the compact 4-literal clauses of \texttt{POP-S-B} with negligible overhead, whereas doubling the formula size in \texttt{POPH-S-B} slows down both construction and propagation.
+    \item \textbf{Effectiveness of Incremental Unit-Clause Tightening ($\neg y_{v, k}$):} Because the order encoding requires only a single unit clause $\neg y_{v, k}$ per vertex to forbid color $k+1$ (which immediately cascades to higher colors via transitivity clauses $y_{v, i} \lor \neg y_{v, i+1}$), incremental solving is exceptionally lightweight for partial-ordering models. Switching from \texttt{multi-shot} to \texttt{incremental} reduces mean encoding time by \textbf{19.2$\times$} for \texttt{POP-S-B} (0.692\,s to 0.036\,s) and \textbf{21.9$\times$} for \texttt{POPH-S-B} (1.557\,s to 0.071\,s). On the 27 commonly solved instances, incremental mode accelerates total runtime by \textbf{1.47$\times$} for \texttt{POP-S-B} (2.250\,s vs.\ 1.532\,s) and \textbf{1.96$\times$} for \texttt{POPH-S-B} (4.092\,s vs.\ 2.083\,s), and achieves a \textbf{1.87$\times$ speedup} on Common 21 (0.370\,s vs.\ 0.198\,s).
+    \item \textbf{100\% Match UB Across All 33 Instances:} Only three largest dense graphs time out at 120\,s for \texttt{POP-S-B (incremental)}: \texttt{GEOM100a}, \texttt{GEOM110b}, and \texttt{GEOM120b}. Even on all three timeout graphs, \texttt{POP-S-B (incremental)} discovers valid colorings matching or improving upon the Table~5 reference upper bounds of \cite{Faber2024SAT}---\texttt{GEOM100a} ($UB = 66$), \texttt{GEOM110b} ($UB = 77$), and notably \texttt{GEOM120b} with $UB = 84$ (improving on the Table~5 upper bound of 85 within the open interval $[83, 85]$)---achieving \textbf{33/33 Match UB} and a global mean upper bound of \textbf{47.45}.
+\end{enumerate}
+
+\subsection{Comparison with Exact ILP and CP Baselines}
+% [Thành viên 3 phụ trách: So sánh SAT vs ILP (Gurobi, CPLEX MIP) & CP (OR-Tools CP-SAT, CPLEX CP)]
+Table~\ref{tab:baselines_summary} summarizes the aggregate performance of all eight exact baseline configurations (6 ILP and 2 CP solvers) under the same 120\,s timeout, juxtaposed against the leading configurations of our two SAT families (\texttt{POP-S-B Incremental} and \texttt{ASS-S-B Commander Incremental}).
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Aggregate performance comparison of the 8 exact baselines (6 ILP and 2 CP configurations) against the top two SAT representatives across all 33 \texttt{GEOM} instances (120\,s timeout).}
+\label{tab:baselines_summary}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lllcccccc}
+\toprule
+\textbf{Paradigm} & \textbf{Model} & \textbf{Backend} & \textbf{Opt} & \textbf{Match UB} & \textbf{Enc (s)} & \textbf{Total (s)} & \textbf{Median (s)} & \textbf{Mean UB} \\
+\midrule
+SAT (Order) & \texttt{POP-S-B} (Inc) & \texttt{CaDiCaL 1.5.3} & \textbf{30/33} & \textbf{33/33} & 0.036 & \textbf{20.51} & \textbf{0.28} & \textbf{47.45} \\
+SAT (Assign) & \texttt{ASS-S-B} (Cmd, Inc) & \texttt{CaDiCaL 1.5.3} & 21/33 & 25/33 & 0.205 & 47.65 & 17.64 & 47.97 \\
+\midrule
+CP & Direct Int Model & \texttt{OR-Tools CP-SAT} & \textbf{25/33} & 26/33 & 0.005 & \textbf{37.33} & \textbf{1.53} & 47.91 \\
+CP & Direct Int Model & \texttt{CPLEX CP} & 21/33 & \textbf{27/33} & \textbf{0.004} & 47.51 & 16.05 & \textbf{47.73} \\
+\midrule
+ILP & \texttt{ASS-I-B} & \texttt{Gurobi} & \textbf{18/33} & \textbf{18/33} & 2.328 & \textbf{65.94} & \textbf{94.93} & 55.21 \\
+ILP & \texttt{POP-I-B} & \texttt{Gurobi} & 12/33 & 17/33 & 0.383 & 81.55 & 120.05 & \textbf{52.91} \\
+ILP & \texttt{POPH-I-B} & \texttt{Gurobi} & 11/33 & 17/33 & 0.464 & 84.03 & 120.08 & 53.09 \\
+ILP & \texttt{ASS-I-B} & \texttt{CPLEX MIP} & 11/33 & 11/33 & 0.846 & 82.65 & 120.06 & 60.88 \\
+ILP & \texttt{POPH-I-B} & \texttt{CPLEX MIP} & 11/33 & 13/33 & 0.158 & 85.08 & 120.05 & 57.55 \\
+ILP & \texttt{POP-I-B} & \texttt{CPLEX MIP} & 9/33 & 13/33 & 0.161 & 88.89 & 120.04 & 57.61 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Figure~\ref{fig:cactus_plot} presents the cactus (survival) plots across all 22 solver configurations, and Figure~\ref{fig:runtime_comparison} compares total runtime distributions across eight distinct solver strategy families (explicitly separating \texttt{POP/POPH} from \texttt{ASS-S-B} and including \texttt{CPLEX CP}). Three key cross-paradigm findings stand out:
+\begin{enumerate}
+    \item \textbf{Clear Monotonic Performance Hierarchy:} The median runtimes in Figure~\ref{fig:runtime_comparison} form a strict staircase from fastest to slowest: \texttt{POP/POPH Incremental} (\textbf{30/33} optimal, median $\approx 0.36$\,s; 0.28\,s for \texttt{POP-S-B}) $>$ \texttt{POP/POPH Multi-shot} (29/33) $>$ \texttt{OR-Tools CP-SAT} (\textbf{25/33}, median 1.53\,s) $>$ \texttt{CPLEX CP} (21/33, median 16.05\,s) $\approx$ \texttt{ASS-S-B Incremental} (21/33) $>$ \texttt{ASS-S-B Multi-shot} (21/33) $>$ \texttt{Gurobi ILP} (best 18/33) $>$ \texttt{CPLEX MIP} (best 11/33).
+    \item \textbf{CP Outperforms ILP but Trails Order-Encoded SAT:} Direct integer CP models incur negligible setup overhead (0.004\,s--0.005\,s) and strong domain propagation, enabling \texttt{OR-Tools CP-SAT} to prove 25/33 optima (surpassing all \texttt{ASS-S-B} variants) and \texttt{CPLEX CP} to reach 21/33 optima with 27/33 Match UB. Nonetheless, \texttt{POP-S-B (incremental)} solves 5 more hard instances than \texttt{CP-SAT} with a \textbf{5.5$\times$ lower median runtime} (0.28\,s vs.\ 1.53\,s).
+    \item \textbf{Limitations of ILP on BCP:} Both \texttt{Gurobi} and \texttt{CPLEX MIP} struggle on medium and large dense graphs (medians at 95\,s--120\,s) because LP relaxations of bandwidth coloring formulations exhibit large integrality gaps, slowing branch-and-bound pruning. Interestingly, under Gurobi, \texttt{ASS-I-B} proves more optima than \texttt{POP-I-B}/\texttt{POPH-I-B} (18/33 vs.\ 11--12/33), whereas \texttt{POP-I-B} attains tighter mean upper bounds (52.91 vs.\ 55.21) due to its more compact constraint matrix.
+\end{enumerate}
 
 \begin{figure}[pos=htbp]
 \centering
 \includegraphics[width=\textwidth]{cactus_plot.pdf}
-\caption{Cactus plot of optimally solved \texttt{GEOM} instances versus total runtime (log scale, 20\,s limit) across \texttt{ASS-S-B} variants (left), \texttt{POP-S-B}/\texttt{POPH-S-B} (middle), and ILP/CP baselines (right).}
+\caption{Cactus plot of optimally solved \texttt{GEOM} instances versus total runtime (log scale, 120\,s limit) across \texttt{ASS-S-B} variants (left), \texttt{POP-S-B}/\texttt{POPH-S-B} (middle), and ILP/CP baselines (right).}
 \label{fig:cactus_plot}
 \end{figure}
 
 \begin{figure}[pos=htbp]
 \centering
 \includegraphics[width=\textwidth]{runtime_comparison.pdf}
-\caption{Total runtime distribution (encoding plus solving, log scale) across solver paradigms on the 33 \texttt{GEOM} instances, annotated with the number of proven optima.}
+\caption{Total runtime distribution (encoding plus solving, log scale, 120\,s timeout) across eight solver strategy families on the 33 \texttt{GEOM} instances, annotated with the number of proven optima.}
 \label{fig:runtime_comparison}
 \end{figure}
 
-% [Thành viên 3 bổ sung thêm bảng chi tiết Table 3, Table 5 và phân tích sâu phần ILP (Gurobi/CPLEX) & CP (OR-Tools/CPLEX-CP) tại đây]
-
 \section{Conclusion}
-% [Phần tổng kết của Thành viên 1; Thành viên 2 & 3 có thể bổ sung thêm kết luận phần POP/ILP/CP]
-In this study, we implemented and evaluated SAT encodings for the Bandwidth Coloring Problem on the 33 \texttt{GEOM} benchmark instances, reproducing and extending the framework of Faber, Jabrayilov, and Mutzel \cite{Faber2024SAT}. Focusing on the assignment-based encoding (\texttt{ASS-S-B}), our experimental results across five At-Most-One cardinality encodings and two solving modes demonstrate three main findings:
+In this study, we implemented and evaluated SAT encodings for the Bandwidth Coloring Problem on the 33 \texttt{GEOM} benchmark instances (726 runs, 120\,s timeout), reproducing and extending the framework of Faber, Jabrayilov, and Mutzel \cite{Faber2024SAT}. Combining our analyses of assignment-based SAT (\texttt{ASS-S-B}), partial-ordering SAT (\texttt{POP-S-B}, \texttt{POPH-S-B}), and exact ILP/CP baselines, we establish four main conclusions:
 \begin{enumerate}
-    \item Linear AMO encodings---particularly \texttt{commander}, \texttt{product}, and \texttt{seqcounter}---reduce average clause counts by up to 33.8\% relative to naive \texttt{pairwise} encoding, with \texttt{ASS-S-B (commander, incremental)} achieving the best \texttt{ASS-S-B} performance (17/33 proven optimal and 24/33 matching the known optimal upper bound within 20\,s).
-    \item Incremental SAT solving via unit-clause color tightening slashes \texttt{ASS-S-B} encoding overhead by more than an order of magnitude (from 2.88\,s--3.67\,s down to 0.20\,s--0.29\,s), speeding up solved instances by 1.5$\times$--2.0$\times$ and yielding tighter upper bounds across timeout instances.
-    \item Despite AMO optimizations, the $\mathcal{O}(k |E| (2\bar{d} - 1))$ bandwidth conflict clauses remain the dominant structural bottleneck of \texttt{ASS-S-B} on dense graphs, explaining why partial-ordering encodings (\texttt{POP-S-B} and \texttt{POPH-S-B}) require 8.6$\times$--13.0$\times$ fewer clauses and solve 26/33 instances to proven optimality under the same 20\,s time limit.
+    \item \textbf{Benefits of Linear AMO Encodings in \texttt{ASS-S-B}:} Linear AMO encodings---particularly \texttt{commander}, \texttt{product}, and \texttt{seqcounter}---reduce average \texttt{ASS-S-B} clause counts by up to \textbf{33.8\%} relative to naive \texttt{pairwise} encoding. Within 120\,s, all ten \texttt{ASS-S-B} configurations prove 21/33 optima, with \texttt{ASS-S-B (commander, incremental)} leading the family at 6.288\,s on Common 21 (\textbf{2.65$\times$ faster} than \texttt{pairwise}) and achieving the best mean upper bound (47.97).
+    \item \textbf{Breakthrough of Partial-Ordering (\texttt{POP-S-B}) over \texttt{ASS-S-B}, CP, and ILP:} Despite AMO optimizations, the $\mathcal{O}(k |E| (2\bar{d} - 1))$ bandwidth conflict clauses remain the dominant bottleneck of \texttt{ASS-S-B} on dense graphs. By encoding interval separation in $\mathcal{O}(k(|V| + |E|))$ clauses independently of $\bar{d}$, \texttt{POP-S-B (incremental)} reduces mean clause counts by \textbf{8.6$\times$--13.0$\times$}, proves optimality on \textbf{30/33 instances} within 120\,s (\textbf{33/33 Match UB}, including $UB = 84$ on \texttt{GEOM120b}), achieves a \textbf{31.8$\times$--84.1$\times$ speedup} over \texttt{ASS-S-B} on Common 21, and clearly outperforms \texttt{OR-Tools CP-SAT} (25/33), \texttt{CPLEX CP} (21/33), \texttt{Gurobi ILP} (18/33), and \texttt{CPLEX MIP} (11/33).
+    \item \textbf{Pure \texttt{POP-S-B} (4-CNF) Outperforms Hybrid \texttt{POPH-S-B} (3-CNF):} \texttt{POP-S-B} uses half as many variables and \textbf{2.21$\times$ fewer clauses}, proving more optima (30/33 vs.\ 27/33 in incremental mode) and running \textbf{1.36$\times$--1.82$\times$ faster} on the 27 commonly solved instances thanks to \texttt{CaDiCaL}'s two-watched-literal propagation.
+    \item \textbf{Consistent Advantage of Incremental SAT Solving:} Unit-clause color tightening ($\neg y_{v, k}$ in \texttt{POP}/\texttt{POPH} and $\neg x_{v, c}$ in \texttt{ASS-S-B}) cuts Python CNF encoding overhead by \textbf{18.7$\times$--25.8$\times$}, accelerates total runtime by \textbf{1.47$\times$--1.96$\times$} on commonly solved instances via learned-clause and VSIDS preservation, and yields the tightest upper bounds across the entire benchmark suite.
 \end{enumerate}
 
 \section*{Data Availability}

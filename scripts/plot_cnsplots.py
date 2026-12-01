@@ -317,11 +317,17 @@ def plot_runtime_comparison(data: pd.DataFrame, output_dir: Path) -> None:
         method = row["method"]
         mode = row["mode"].lower()
         backend = row["solver_backend"].lower()
-        if method in SAT_METHODS:
+        if method in {"POP-S-B", "POPH-S-B"}:
             if mode in {"multi-shot", "multishot", "multi_shot"}:
-                return "Multi-shot SAT"
+                return "POP/POPH — Multi-shot"
             if mode in {"incremental", "incremental-sat"}:
-                return "Incremental SAT"
+                return "POP/POPH — Incremental"
+            return None
+        if method == "ASS-S-B":
+            if mode in {"multi-shot", "multishot", "multi_shot"}:
+                return "ASS-S-B — Multi-shot"
+            if mode in {"incremental", "incremental-sat"}:
+                return "ASS-S-B — Incremental"
             return None
         if method in {"ASS-I-B", "POP-I-B", "POPH-I-B"}:
             if "gurobi" in backend:
@@ -331,6 +337,8 @@ def plot_runtime_comparison(data: pd.DataFrame, output_dir: Path) -> None:
             return "ILP"
         if method == "CP-SAT":
             return "CP-SAT (OR-Tools)"
+        if method == "CPLEX-CP":
+            return "CPLEX CP"
         return None
 
     valid["runtime_family"] = valid.apply(runtime_family, axis=1)
@@ -339,7 +347,18 @@ def plot_runtime_comparison(data: pd.DataFrame, output_dir: Path) -> None:
         print("[skip] Runtime comparison: no rows match the requested solver families.")
         return
 
-    order = ["Multi-shot SAT", "Incremental SAT", "ILP — Gurobi", "ILP — CPLEX", "ILP", "CP-SAT (OR-Tools)"]
+    # Bottom-to-top ordering so the strongest paradigm sits at the top of the chart
+    order = [
+        "ILP — CPLEX",
+        "ILP — Gurobi",
+        "ILP",
+        "ASS-S-B — Multi-shot",
+        "ASS-S-B — Incremental",
+        "CPLEX CP",
+        "CP-SAT (OR-Tools)",
+        "POP/POPH — Multi-shot",
+        "POP/POPH — Incremental",
+    ]
     present = [x for x in order if x in set(valid["runtime_family"])]
     values, labels = [], []
     for family in present:
@@ -352,7 +371,7 @@ def plot_runtime_comparison(data: pd.DataFrame, output_dir: Path) -> None:
         values.append(runtimes)
         labels.append(f"{family}  [{solved_count}/{instance_count} optimal]")
 
-    fig, ax = plt.subplots(figsize=(11, max(4.5, 0.9 * len(values))))
+    fig, ax = plt.subplots(figsize=(11, max(5.2, 0.72 * len(values))))
     positions = np.arange(1, len(values) + 1)
     ax.boxplot(values, vert=False, positions=positions, showfliers=True,
                widths=0.6, patch_artist=False)

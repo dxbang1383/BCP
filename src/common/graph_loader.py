@@ -62,11 +62,11 @@ def get_table3_group(instance_name: str) -> str:
 @dataclass
 class BCPGraph:
     """Undirected edge-weighted graph for the Bandwidth Coloring Problem."""
-    name: str
-    n_vertices: int
+    name: str # Tên của đồ thị 
+    n_vertices: int # Tổng số đỉnh 
     # Edges stored with 0-indexed vertices: (u, v, weight) with u < v
-    edges: List[Tuple[int, int, int]] = field(default_factory=list)
-    adj: Dict[int, List[Tuple[int, int]]] = field(default_factory=dict)
+    edges: List[Tuple[int, int, int]] = field(default_factory=list) # Cạnh (đỉnh 1, đỉnh 2, khoảng cách)
+    adj: Dict[int, List[Tuple[int, int]]] = field(default_factory=dict) # int (1) là tên đỉnh đang xét , mỗi tuple là 1 cặp đỉnh kề và hệ số cạnh 
 
     @property
     def n_edges(self) -> int:

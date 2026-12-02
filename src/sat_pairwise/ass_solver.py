@@ -1,5 +1,5 @@
 """
-[Thành viên 1] Bộ giải SAT cho mô hình Gán màu trực tiếp (ASS-S-B).
+Bộ giải SAT cho mô hình Gán màu trực tiếp (ASS-S-B).
 
 Nguyên lý tìm số màu nhỏ nhất (Descending Linear Search - Tìm kiếm giảm dần):
     SAT solver vốn chỉ trả lời được câu hỏi Đúng/Sai:
@@ -13,7 +13,7 @@ Nguyên lý tìm số màu nhỏ nhất (Descending Linear Search - Tìm kiếm 
                     kỷ lục hiện tại chính là đáp án TỐI ƯU TUYỆT ĐỐI!
 
 Hai chế độ giải được hỗ trợ:
-    1. "multi-shot" (Giải độc lập nhiều lần):
+    1. "multi-shot":
        Mỗi lần giảm `current_max_colors`, ta xây lại công thức SAT mới và tạo bộ giải mới từ đầu.
     2. "incremental" (Giải tăng trưởng / kế thừa bộ nhớ):
        Chỉ xây công thức SAT 1 lần duy nhất ở `initial_upper_bound`. Mỗi lần hạ trần màu,
@@ -42,10 +42,6 @@ def decode_vertex_colors_from_sat_model(
 ) -> Dict[int, int]:
     """
     Đọc kết quả nghiệm từ SAT solver và đổi sang bảng màu `{vertex: color}` dễ hiểu.
-
-    Giải thích:
-        SAT solver trả về một danh sách số nguyên. Nếu ID của biến `x_(vertex, color)`
-        nằm trong tập các số dương `true_variables_set`, nghĩa là đỉnh `vertex` được tô màu `color`.
     """
     coloring: Dict[int, int] = {}
 
@@ -121,7 +117,7 @@ def execute_search_worker_process(
 class AssignmentBasedSatSolver(BaseBCPSolver):
     """
     Bộ giải bài toán Tô màu Băng thông sử dụng mô hình Gán màu trực tiếp (ASS-S-B).
-    Kế thừa từ lớp cơ sở chung `BaseBCPSolver` của nhóm.
+    Kế thừa từ lớp cơ sở chung `BaseBCPSolver`.
     """
 
     def __init__(
@@ -146,7 +142,7 @@ class AssignmentBasedSatSolver(BaseBCPSolver):
         progress_callback: Callable,
     ) -> None:
         """
-        Chiến lược 1: Giải SAT Tăng trưởng (Incremental SAT).
+        Incremental SAT.
         - Chỉ xây dựng công thức SAT đúng 1 lần với `initial_upper_bound` màu.
         - Giữ nguyên đối tượng `sat_solver` xuyên suốt vòng lặp.
         - Khi muốn thử giảm xuống `target_colors` màu, ta thêm các mệnh đề đơn `[-variable_id]`
@@ -263,7 +259,7 @@ class AssignmentBasedSatSolver(BaseBCPSolver):
         progress_callback: Callable,
     ) -> None:
         """
-        Chiến lược 2: Giải SAT Độc lập nhiều lần (Multi-shot SAT).
+        Multi-shot SAT.
         - Ở mỗi mốc `target_colors`, ta xây mới hoàn toàn công thức SAT chỉ gồm đúng `target_colors` màu,
           khởi tạo một SAT solver mới tinh và giải lại từ đầu.
         """

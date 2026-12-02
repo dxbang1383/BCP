@@ -13,17 +13,13 @@ theo phương pháp Gán màu trực tiếp (Assignment-based SAT - ký hiệu A
     2. At-Most-One  (Nhiều nhất một màu): Mỗi đỉnh không được nhận cùng lúc 2 màu khác nhau.
        Sử dụng 5 cách mã hóa At-Most-One:
            - Pairwise (So sánh từng cặp)
-           - Sequential Counter (Bộ đếm tuần tự - Sinz 2005)
+           - Sequential Counter (Bộ đếm tuần tự)
            - Binary (Mã hóa nhị phân)
-           - Commander (Chia nhóm bầu nhóm trưởng - Klieber & Kwon 2007)
-           - Product (Xếp bảng 2 chiều hàng & cột - Chen 2010)
+           - Commander (Chia nhóm bầu nhóm trưởng)
+           - Product (Xếp bảng 2 chiều hàng & cột)
     3. Bandwidth Edge Constraint (Khoảng cách màu trên cạnh):
        Hai đỉnh nối với nhau bởi cạnh có trọng số `edge_distance` phải có màu cách nhau
        ít nhất `edge_distance` đơn vị: |color_1 - color_2| >= edge_distance.
-
-Tài liệu tham khảo:
-    Daniel Faber, Adalat Jabrayilov, Petra Mutzel (SAT 2024),
-    Mục 2.2, Công thức (8a), (9a)-(9d), và (11).
 """
 
 import math
@@ -50,17 +46,12 @@ PYSAT_ENCODING_TYPE_MAP = {
 }
 
 
-# ==============================================================================
-# PHẦN 1: CÁC HÀM MÃ HÓA ĐIỀU KIỆN CHỌN MÀU CHO MỘT ĐỈNH
-# ==============================================================================
+# PHẦN 1: CÁC HÀM MÃ HÓA ALO & AMO
 
 
 def encode_at_least_one(variable_list: List[int]) -> List[int]:
     """
     Mã hóa điều kiện At-Least-One (Ít nhất 1 biến trong danh sách phải bằng True).
-
-    Ví dụ với 3 màu [x_1, x_2, x_3]:
-        Trả về mệnh đề: [x_1, x_2, x_3]  (nghĩa là: x_1 OR x_2 OR x_3).
     """
     return list(variable_list)
 
@@ -68,13 +59,6 @@ def encode_at_least_one(variable_list: List[int]) -> List[int]:
 def encode_at_most_one_pairwise(variable_list: List[int]) -> List[List[int]]:
     """
     Mã hóa At-Most-One bằng phương pháp Pairwise (So sánh từng cặp).
-
-    Ý tưởng:
-        Cứ lấy ra bất kỳ 2 biến nào trong danh sách, cấm chúng cùng bằng True.
-        Muốn cấm (x_first VÀ x_second) cùng đúng, ta viết: (NOT x_first) OR (NOT x_second).
-
-    Ví dụ với [x_1, x_2, x_3]:
-        Sinh ra 3 mệnh đề: [-x_1, -x_2], [-x_1, -x_3], [-x_2, -x_3].
     """
     clauses: List[List[int]] = []
     n = len(variable_list)
@@ -92,18 +76,7 @@ def encode_at_most_one_sequential_counter(
     variable_pool: IDPool,
 ) -> List[List[int]]:
     """
-    Cách 2: Mã hóa At-Most-One bằng Sequential Counter (Bộ đếm tuần tự - Công thức 9a-9d).
-
-    Ý tưởng dễ hiểu:
-        Hãy tưởng tượng bạn đi kiểm tra lần lượt từng màu từ trái sang phải và cầm theo
-        các lá cờ báo hiệu `counter_variables`:
-        - Lá cờ thứ `index` bật lên True có nghĩa là: "Từ đầu danh sách đến vị trí `index`
-          ĐÃ CÓ một màu được chọn rồi!".
-        - Quy tắc 1 (9a): Nếu chọn màu ở vị trí `index`, phải bật lá cờ `index` lên.
-        - Quy tắc 2 (9b): Nếu lá cờ trước đó (`index - 1`) đã bật, thì lá cờ hiện tại (`index`)
-                          cũng bắt buộc phải bật theo (truyền tín hiệu đi tiếp sang phải).
-        - Quy tắc 3 (9c, 9d): Nếu lá cờ trước đó (`index - 1`) đã bật (tức là trước đó đã chọn màu rồi),
-                              thì CẤM chọn thêm màu ở vị trí `index`!
+    Mã hóa At-Most-One bằng Sequential Counter (Bộ đếm tuần tự).
     """
     n = len(variable_list)
 
@@ -123,27 +96,24 @@ def encode_at_most_one_sequential_counter(
 
     clauses: List[List[int]] = []
 
-    # Vị trí đầu tiên (chỉ số 0): Nếu chọn biến đầu tiên -> bật lá cờ đầu tiên (Công thức 9a)
-    # (x_0 => flag_0) viết dưới dạng OR là: (NOT x_0 OR flag_0)
+    # Nếu chọn biến đầu tiên -> bật lá cờ đầu tiên
     clauses.append([-variable_list[0], counter_variables[0]])
 
-    # Các vị trí ở giữa (từ chỉ số 1 đến n - 2)
     for index in range(1, n - 1):
         current_variable = variable_list[index]
         previous_flag = counter_variables[index - 1]
         current_flag = counter_variables[index]
 
-        # (9a) Nếu chọn biến hiện tại -> bật cờ hiện tại: (NOT current_variable OR current_flag)
+        # Nếu chọn biến hiện tại -> bật cờ hiện tại: (NOT current_variable OR current_flag)
         clauses.append([-current_variable, current_flag])
 
-        # (9b) Nếu cờ trước đã bật -> cờ hiện tại cũng phải bật: (NOT previous_flag OR current_flag)
+        # Nếu cờ trước đã bật -> cờ hiện tại cũng phải bật: (NOT previous_flag OR current_flag)
         clauses.append([-previous_flag, current_flag])
 
-        # (9c) Nếu cờ trước đã bật -> CẤM chọn biến hiện tại: (NOT current_variable OR NOT previous_flag)
+        # Nếu cờ trước đã bật -> CẤM chọn biến hiện tại: (NOT current_variable OR NOT previous_flag)
         clauses.append([-current_variable, -previous_flag])
 
-    # Vị trí cuối cùng (chỉ số n - 1):
-    # (9d) Nếu cờ áp chót đã bật -> CẤM chọn biến cuối cùng
+    # Nếu cờ áp chót đã bật -> CẤM chọn biến cuối cùng
     last_variable = variable_list[n - 1]
     last_flag = counter_variables[n - 2]
     clauses.append([-last_variable, -last_flag])
@@ -153,11 +123,8 @@ def encode_at_most_one_sequential_counter(
 
 def convert_number_to_binary_digits(number: int, number_of_digits: int) -> List[int]:
     """
-    Hàm phụ trợ: Đổi một số nguyên không âm `number` sang danh sách các chữ số nhị phân (0 hoặc 1)
+    Hàm phụ trợ: Đổi một số nguyên không âm  sang danh sách các chữ số nhị phân (0 hoặc 1)
     bằng phép chia 2 lấy phần dư quen thuộc.
-
-    Ví dụ:
-        number = 5, number_of_digits = 3  -->  trả về [1, 0, 1] (vì 5 = 1*2^0 + 0*2^1 + 1*2^2).
     """
     binary_digits: List[int] = []
     remaining_value = number
@@ -175,24 +142,12 @@ def encode_at_most_one_binary(
     variable_pool: IDPool,
 ) -> List[List[int]]:
     """
-    Cách 3: Mã hóa At-Most-One bằng phương pháp Binary (Mã số nhị phân).
-
-    Ý tưởng dễ hiểu:
-        Giả sử có 4 biến ở vị trí 0, 1, 2, 3. Ta chỉ cần tạo 2 biến phụ `bit_variables = [bit_0, bit_1]`:
-            - Vị trí 0 ứng với mã nhị phân (0, 0)
-            - Vị trí 1 ứng với mã nhị phân (1, 0)
-            - Vị trí 2 ứng với mã nhị phân (0, 1)
-            - Vị trí 3 ứng với mã nhị phân (1, 1)
-        Nếu một biến ở vị trí `variable_index` bằng True, nó sẽ ÉP các biến `bit_variables`
-        phải nhận đúng mã nhị phân của vị trí đó.
-        Vì `bit_variables` chỉ có thể mang MỘT bộ giá trị 0/1 duy nhất tại một thời điểm,
-        nên không thể có 2 biến ở 2 vị trí khác nhau cùng bằng True!
+    Mã hóa At-Most-One bằng phương pháp Binary (Mã số nhị phân).
     """
     n = len(variable_list)
     if n <= 1:
         return []
 
-    # Số lượng chữ số nhị phân cần dùng để đánh mã phân biệt hết các vị trí: ceil(log2(N))
     number_of_bits = math.ceil(math.log2(n))
 
     bit_variables: List[int] = []
@@ -225,16 +180,8 @@ def encode_at_most_one_commander(
     group_size: int = 3,
 ) -> List[List[int]]:
     """
-    Cách 4: Mã hóa At-Most-One bằng phương pháp Commander (Chia tổ và bầu Tổ trưởng).
+    Mã hóa At-Most-One bằng phương pháp Commander.
 
-    Ý tưởng dễ hiểu:
-        Thay vì bắt tất cả mọi người so sánh đôi một với nhau (rất tốn mệnh đề khi đông người),
-        ta chia danh sách thành từng tổ nhỏ (mỗi tổ 3 biến):
-            1. Trong nội bộ từng tổ 3 biến: dùng Pairwise để tối đa 1 người được chọn.
-            2. Cử ra 1 biến phụ làm "Tổ trưởng" (`commander_variable`) đại diện cho cả tổ:
-               - Có thành viên trong tổ được chọn <=> Tổ trưởng phải bật True.
-            3. Sau đó gom tất cả các Tổ trưởng lại thành danh sách mới ngắn hơn rồi tiếp tục
-               chia tổ cho đến khi chỉ còn tối đa 3 người ở cấp cao nhất!
     """
     clauses: List[List[int]] = []
     current_level_variables = list(variable_list)
@@ -242,33 +189,25 @@ def encode_at_most_one_commander(
     while len(current_level_variables) > group_size:
         next_level_variables: List[int] = []
 
-        # Duyệt qua danh sách theo từng cụm có độ dài `group_size`
         for start_index in range(0, len(current_level_variables), group_size):
             current_group = current_level_variables[start_index : start_index + group_size]
 
-            # Nếu tổ cuối cùng lẻ ra chỉ có 1 biến thì đưa thẳng biến đó lên cấp tiếp theo
             if len(current_group) == 1:
                 next_level_variables.append(current_group[0])
                 continue
 
-            # Tạo biến Tổ trưởng đại diện cho tổ hiện tại
             commander_variable = variable_pool.id()
             next_level_variables.append(commander_variable)
 
-            # Luật 1: Trong cùng 1 tổ, tối đa 1 thành viên được bằng True
             clauses.extend(encode_at_most_one_pairwise(current_group))
 
-            # Luật 2: Nếu bất kỳ thành viên nào = True thì Tổ trưởng bắt buộc = True
             for member_variable in current_group:
                 clauses.append([-member_variable, commander_variable])
 
-            # Luật 3: Ngược lại, nếu Tổ trưởng = True thì ít nhất 1 thành viên trong tổ phải = True
             clauses.append([-commander_variable] + current_group)
 
-        # Chuyển lên cấp các Tổ trưởng để lặp tiếp
         current_level_variables = next_level_variables
 
-    # Ở cấp cao nhất (chỉ còn <= group_size biến), áp dụng Pairwise lần cuối
     clauses.extend(encode_at_most_one_pairwise(current_level_variables))
     return clauses
 
@@ -278,17 +217,7 @@ def encode_at_most_one_product(
     variable_pool: IDPool,
 ) -> List[List[int]]:
     """
-    Cách 5: Mã hóa At-Most-One bằng phương pháp Product (Xếp vào bảng 2 chiều Hàng & Cột).
-
-    Ý tưởng dễ hiểu:
-        Xếp các biến vào các ô của một bảng chữ nhật gồm `number_of_rows` hàng và `number_of_columns` cột
-        (kích thước mỗi chiều xấp xỉ căn bậc hai của tổng số biến).
-        Ví dụ 6 biến xếp vào bảng 3 hàng x 2 cột:
-            - Tạo 3 biến đại diện cho 3 Hàng và 2 biến đại diện cho 2 Cột.
-            - Nếu một ô ở (Hàng r, Cột c) được chọn (= True), nó sẽ bật cả biến Hàng r = True
-              lẫn biến Cột c = True.
-            - Ta chỉ cần ép: "Có nhiều nhất 1 Hàng được bật" VÀ "Có nhiều nhất 1 Cột được bật".
-              Giao của 1 Hàng và 1 Cột chỉ có duy nhất 1 ô, nên tối đa chỉ 1 biến bằng True!
+    Mã hóa At-Most-One bằng phương pháp Product.
     """
     n = len(variable_list)
     if n <= 1:
@@ -307,17 +236,14 @@ def encode_at_most_one_product(
 
     clauses: List[List[int]] = []
 
-    # Nhiều nhất 1 hàng được chọn và nhiều nhất 1 cột được chọn
     clauses.extend(encode_at_most_one_pairwise(row_variables))
     clauses.extend(encode_at_most_one_pairwise(column_variables))
 
-    # Gắn mỗi biến vào đúng tọa độ (row_index, column_index) trên bảng
     for variable_index in range(n):
         current_variable = variable_list[variable_index]
         row_index = variable_index // number_of_columns
         column_index = variable_index % number_of_columns
 
-        # Nếu chọn ô này -> phải bật biến Hàng tương ứng và biến Cột tương ứng
         clauses.append([-current_variable, row_variables[row_index]])
         clauses.append([-current_variable, column_variables[column_index]])
 
@@ -330,7 +256,7 @@ def encode_at_most_one_constraint(
     at_most_one_method: str = "seqcounter",
 ) -> List[List[int]]:
     """
-    Hàm điều phối: Gọi đúng phương pháp mã hóa At-Most-One theo tên được truyền vào.
+    Gọi đúng phương pháp mã hóa At-Most-One theo tên được truyền vào.
     """
     normalized_method = (at_most_one_method or "seqcounter").lower()
 
@@ -347,7 +273,7 @@ def encode_at_most_one_constraint(
     if normalized_method == "product":
         return encode_at_most_one_product(variable_list, variable_pool)
 
-    # Nếu người dùng truyền tên mã hóa mở rộng khác có sẵn trong PySAT (như ladder, totalizer)
+    # Nếu truyền tên mã hóa mở rộng khác có sẵn trong PySAT (như ladder, totalizer)
     pysat_encoding = PYSAT_ENCODING_TYPE_MAP.get(normalized_method, EncType.seqcounter)
     cardinality_clauses = CardEnc.atmost(
         lits=variable_list,
@@ -358,9 +284,7 @@ def encode_at_most_one_constraint(
     return cardinality_clauses.clauses
 
 
-# ==============================================================================
 # PHẦN 2: HÀM XÂY DỰNG TOÀN BỘ CÔNG THỨC SAT CHO MÔ HÌNH ASS-S-B
-# ==============================================================================
 
 
 def build_assignment_sat_formula(
@@ -387,9 +311,7 @@ def build_assignment_sat_formula(
     variable_pool = IDPool()
     assignment_variables: Dict[Tuple[int, int], int] = {}
 
-    # --------------------------------------------------------------------------
-    # BƯỚC 1: Tạo biến màu cho từng đỉnh và ép mỗi đỉnh nhận ĐÚNG 1 màu
-    # --------------------------------------------------------------------------
+    # Tạo biến màu cho từng đỉnh và ép mỗi đỉnh nhận đúng 1 màu
     for vertex in range(graph.n_vertices):
         vertex_color_variables: List[int] = []
 
@@ -398,10 +320,10 @@ def build_assignment_sat_formula(
             assignment_variables[(vertex, color)] = variable_id
             vertex_color_variables.append(variable_id)
 
-        # Điều kiện 1.1 (At-Least-One - Công thức 8a): Đỉnh phải có ít nhất 1 màu
+        # At-Least-One: Đỉnh phải có ít nhất 1 màu
         formula.append(encode_at_least_one(vertex_color_variables))
 
-        # Điều kiện 1.2 (At-Most-One - Công thức 9): Đỉnh có nhiều nhất 1 màu
+        # At-Most-One: Đỉnh có nhiều nhất 1 màu
         at_most_one_clauses = encode_at_most_one_constraint(
             variable_list=vertex_color_variables,
             variable_pool=variable_pool,
@@ -409,15 +331,12 @@ def build_assignment_sat_formula(
         )
         formula.extend(at_most_one_clauses)
 
-    # --------------------------------------------------------------------------
-    # BƯỚC 2: Ràng buộc khoảng cách màu trên từng cạnh của đồ thị (Công thức 11)
+    # BƯỚC 2: Ràng buộc khoảng cách màu trên từng cạnh của đồ thị
     # Với mỗi cạnh nối `first_vertex` và `second_vertex` có độ dài băng thông `edge_distance`:
     # Nếu `first_vertex` tô màu `first_color`, thì `second_vertex` BỊ CẤM nhận mọi màu
     # `second_color` nằm quá gần (tức là |first_color - second_color| < edge_distance).
-    # --------------------------------------------------------------------------
     for first_vertex, second_vertex, edge_distance in graph.edges:
         for first_color in range(1, maximum_colors + 1):
-            # Tính đoạn màu [minimum_forbidden_color .. maximum_forbidden_color] bị cấm ở đỉnh thứ hai
             minimum_forbidden_color = max(1, first_color - edge_distance + 1)
             maximum_forbidden_color = min(maximum_colors, first_color + edge_distance - 1)
 
@@ -425,7 +344,6 @@ def build_assignment_sat_formula(
                 first_variable = assignment_variables[(first_vertex, first_color)]
                 second_variable = assignment_variables[(second_vertex, second_color)]
 
-                # Cấm đồng thời (first_vertex nhận first_color) VÀ (second_vertex nhận second_color)
                 formula.append([-first_variable, -second_variable])
 
     return formula, assignment_variables, variable_pool

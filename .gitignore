@@ -17,3 +17,5 @@ venv/
 *.fls
 *.synctex.gz
 *.pyc
+docs/
+.vscode/

@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 
-# Reference results from Table 5 (page 20 of Faber et al., SAT 2024)
 # Format: instance_name -> (best_known_lb, best_known_ub, is_proven_optimal_in_paper)
 TABLE5_OPTIMAL: Dict[str, Tuple[int, int, bool]] = {
     "GEOM20": (21, 21, True),
@@ -61,7 +60,7 @@ def get_table3_group(instance_name: str) -> str:
 
 @dataclass
 class BCPGraph:
-    """Undirected edge-weighted graph for the Bandwidth Coloring Problem."""
+    """Đồ thị vô hướng có trọng số cạnh cho bài toán BCP."""
     name: str # Tên của đồ thị 
     n_vertices: int # Tổng số đỉnh 
     # Edges stored with 0-indexed vertices: (u, v, weight) with u < v
@@ -90,10 +89,7 @@ class BCPGraph:
 
 def load_geom_instance(filepath: str | Path) -> BCPGraph:
     """
-    Read a DIMACS .col file for BCP.
-    Note: Self-loops (e u u w) represent vertex weights for multicoloring (BMCP)
-    and are ignored in standard Bandwidth Coloring Problem (BCP), matching Utility.py in Faber et al.
-    Vertices are converted from 1-indexed (1..n) in file to 0-indexed (0..n-1).
+    Đọc các file DIMACS .col
     """
     path = Path(filepath)
     name = path.stem
@@ -129,7 +125,7 @@ def load_geom_instance(filepath: str | Path) -> BCPGraph:
 
 
 def list_geom_instances(data_dir: str | Path = "data/GEOM") -> List[Path]:
-    """Return all 33 GEOM .col files sorted in Table 5 order."""
+    """Trả về 33 GEOM .col files đã sắp xếp như bảng 5"""
     base = Path(data_dir)
     files = list(base.glob("GEOM*.col"))
 

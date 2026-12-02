@@ -10,25 +10,26 @@
 \usepackage{booktabs}
 \usepackage{hyperref}
 \usepackage[utf8]{inputenc}
-\usepackage[T5]{fontenc}
-\renewcommand{\rmdefault}{cmr}
-\renewcommand{\sfdefault}{cmss}
-\renewcommand{\ttdefault}{cmtt}
 
 \begin{document}
 \let\WriteBookmarks\relax
+\let\printorcid\relax
 \def\floatpagepagefraction{1}
 \def\textpagefraction{.001}
 
 \shorttitle{SAT Encodings for the Bandwidth Coloring Problem on GEOM Instances}
-\shortauthors{Đỗ Xuân Bằng, Tô Đức Anh, Trần Đức Diễn}
+\shortauthors{Do Xuan Bang, To Duc Anh, Tran Duc Dien}
 
 \title [mode = title]{SAT Encodings for the Bandwidth Coloring Problem}
 
-\author{{Đỗ Xuân Bằng}}
-\author{{Tô Đức Anh}}
-\author{{Trần Đức Diễn}}
-\affiliation[1]{organization={Faculty of Information Technology, VNU University of Engineering and Technology, 144 Xuan Thuy, Cau Giay Ward, Vietnam }}
+\author[1]{Do Xuan Bang}
+\author[1]{To Duc Anh}
+\author[1]{Tran Duc Dien}
+\affiliation[1]{organization={Faculty of Information Technology, VNU University of Engineering and Technology},
+    addressline={144 Xuan Thuy, Cau Giay Ward},
+    city={Hanoi},
+    postcode={100000},
+    country={Vietnam}}
 
 \begin{abstract}
 In this report, we study and evaluate Boolean Satisfiability (SAT) encodings for the Bandwidth Coloring Problem (BCP) on the benchmark suite of 33 geometric graphs (\texttt{GEOM}). Specifically, we implement and compare the assignment-based / pairwise encoding (\texttt{ASS-S-B}) equipped with various At-Most-One (AMO) cardinality constraints (Pairwise, Sequential Counter, Binary, Commander, and Product via PySAT) against the partial-ordering / order encodings (\texttt{POP-S-B} and \texttt{POPH-S-B}) proposed by Faber, Jabrayilov, and Mutzel (SAT 2024). Both multi-shot SAT and incremental SAT solving strategies are investigated and benchmarked against exact Integer Linear Programming (Gurobi, CPLEX MIP) and Constraint Programming (CPLEX CP, OR-Tools CP-SAT) formulations.
@@ -46,12 +47,14 @@ The Graph Coloring Problem (GCP) is one of the most fundamental NP-hard problems
 
 In the BCP, each edge $e = \{u, v\} \in E$ is associated with a positive integer weight $d(e) \in \mathbb{N}^+$ representing the minimum required distance between the colors assigned to endpoints $u$ and $v$. A coloring $c: V \to \mathbb{N}^+$ is valid if $|c(u) - c(v)| \ge d(\{u, v\})$ holds for all $\{u, v\} \in E$, and the objective is to minimize the maximum assigned color $\max_{v \in V} c(v)$ (often referred to as the \emph{span}). Due to the presence of non-uniform distance constraints, standard graph coloring reductions and symmetry-breaking techniques (such as arbitrary color label permutations or clique pre-coloring) are no longer directly applicable, making the BCP computationally challenging even on medium-sized graphs with 60 to 120 vertices.
 
-Recently, Faber, Jabrayilov, and Mutzel \cite{Faber2024SAT} revisited Boolean Satisfiability (SAT) encodings for graph coloring and generalized the partial-ordering (order) encoding to the BCP. In this project, we conduct an in-depth experimental study of SAT encodings for the BCP on the standard benchmark suite of 33 geometric graphs (\texttt{GEOM}) introduced by Michael Trick. Our main contributions include:
+Recently, Faber, Jabrayilov, and Mutzel \cite{Faber2024SAT} revisited Boolean Satisfiability (SAT) encodings for graph coloring and generalized the partial-ordering (order) encoding to the BCP. In this project, we conduct an in-depth experimental study of SAT encodings for the BCP on the standard benchmark suite of 33 geometric graphs (\texttt{GEOM}) introduced by Michael Trick~\cite{Trick2002COLOR}. Our main contributions include:
 \begin{enumerate}
     \item Implementing the classical assignment-based SAT encoding (\texttt{ASS-S-B}) and systematically evaluating five At-Most-One (AMO) cardinality encodings: Pairwise, Sequential Counter \cite{Sinz2005Card}, Binary, Commander \cite{Klieber2007Commander}, and 2D Product \cite{Chen2010Product}.
     \item Implementing the partial-ordering SAT encodings (\texttt{POP-S-B} and its hybrid variant \texttt{POPH-S-B}) and comparing descending linear search under both \emph{multi-shot SAT} and \emph{incremental SAT} solving strategies.
     \item Benchmarking the SAT approaches against exact Integer Linear Programming (\texttt{ASS-I-B}, \texttt{POP-I-B}, \texttt{POPH-I-B} on Gurobi and CPLEX MIP) and Constraint Programming (OR-Tools CP-SAT and CPLEX CP Optimizer) baselines across all 33 \texttt{GEOM} instances.
 \end{enumerate}
+
+The remainder of this report is organized as follows. Section~2 formally defines the Bandwidth Coloring Problem, describes the initial lower bound $L(G)$ and greedy DSatur upper bound $H(G)$, and summarizes the 33-instance \texttt{GEOM} benchmark suite. Section~3 presents the assignment-based (\texttt{ASS-S-B} with five AMO variants) and partial-ordering (\texttt{POP-S-B}, \texttt{POPH-S-B}) SAT encodings together with multi-shot and incremental descending linear search strategies. Section~4 introduces the exact ILP and CP baseline formulations, Section~5 reports our comprehensive experimental evaluation across all 22 solver configurations under a 120\,s timeout, and Section~6 concludes the report with key findings, limitations, and directions for future work.
 
 \section{Preliminaries and Problem Definition}
 % [Thành viên 1 phụ trách: Định nghĩa BCP, cận trên tham lam H(G)]
@@ -98,17 +101,17 @@ such that the maximum color used, $z_{\max} = \max_{v \in V} c(v)$, is minimized
 To decide whether a graph $G = (V, E)$ admits a valid bandwidth coloring with span at most $k$ ($1 \le k \le H(G)$), the assignment-based SAT encoding (\texttt{ASS-S-B}) introduces a Boolean variable $x_{v, i} \in \{\text{True}, \text{False}\}$ for each vertex $v \in V$ and each color $i \in \{1, \dots, k\}$, where $x_{v, i} = \text{True}$ if and only if vertex $v$ is assigned color $i$.
 
 First, every vertex must receive \emph{at least one} color (At-Least-One --- ALO):
-\begin{equation}
+\begin{equation*}
     \bigvee_{i=1}^{k} x_{v, i} \quad \forall v \in V. \tag{8a}
-\end{equation}
+\end{equation*}
 
 Second, although not strictly required for soundness, enforcing that each vertex is assigned \emph{at most one} color (At-Most-One --- AMO) prunes redundant multi-color assignments from the search space. In the baseline formulation of Faber et al. \cite{Faber2024SAT}, the Sequential Counter encoding of Sinz \cite{Sinz2005Card} is employed, introducing $k - 1$ auxiliary partial-sum variables $s_{v, i}$ ($i = 1, \dots, k - 1$) and $3k - 4$ clauses per vertex:
-\begin{align}
+\begin{align*}
     \neg x_{v, i} \lor s_{v, i} &\quad \forall v \in V, i = 1, \dots, k - 1, \tag{9a} \\
     \neg s_{v, i-1} \lor s_{v, i} &\quad \forall v \in V, i = 2, \dots, k - 1, \tag{9b} \\
     \neg x_{v, i} \lor \neg s_{v, i-1} &\quad \forall v \in V, i = 2, \dots, k - 1, \tag{9c} \\
     \neg x_{v, k} \lor \neg s_{v, k-1} &\quad \forall v \in V. \tag{9d}
-\end{align}
+\end{align*}
 
 Beyond the Sequential Counter, we implement and compare five AMO encodings over the $k$ literals $\{x_{v,1}, \dots, x_{v,k}\}$ of each vertex $v \in V$:
 \begin{enumerate}
@@ -123,7 +126,7 @@ Table~\ref{tab:amo_complexity} contrasts the theoretical variable and clause com
 
 \begin{table}[pos=htbp]
 \centering
-\caption{Theoretical per-vertex complexity of the five At-Most-One (AMO) encodings over $k$ color literals in \texttt{ASS-S-B}.}
+\caption{Theoretical per-vertex complexity of the five At-Most-One (AMO) encodings over $k$ color literals in \texttt{ASS-S-B} (for 2D Product, $p = \lceil \sqrt{k} \rceil$ and $q = \lceil k / p \rceil$).}
 \label{tab:amo_complexity}
 \begin{tabular}{lccc}
 \toprule
@@ -133,15 +136,15 @@ Pairwise (Binomial) & $0$ & $\binom{k}{2} = k(k-1)/2$ & $\mathcal{O}(k^2)$ \\
 Sequential Counter \cite{Sinz2005Card} & $k - 1$ & $3k - 4$ & $\mathcal{O}(k)$ \\
 Binary (Bitwise) & $\lceil \log_2 k \rceil$ & $k \lceil \log_2 k \rceil$ & $\mathcal{O}(k \log k)$ \\
 Commander ($g = 3$) \cite{Klieber2007Commander} & $\approx k/2$ & $\approx 3.5k$ & $\mathcal{O}(k)$ \\
-2D Product \cite{Chen2010Product} & $\lceil \sqrt{k} \rceil + \lceil k / \lceil \sqrt{k} \rceil \rceil$ & $2k + \binom{p}{2} + \binom{q}{2}$ & $\mathcal{O}(k)$ \\
+2D Product \cite{Chen2010Product} & $p + q$ & $2k + \binom{p}{2} + \binom{q}{2}$ & $\mathcal{O}(k)$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 Third, to enforce the bandwidth distance constraint $|c(u) - c(v)| \ge d(e)$ on each edge $e = \{u, v\} \in E$, any pair of colors $(i, j)$ with $|i - j| < d(e)$ cannot be simultaneously assigned to $u$ and $v$:
-\begin{equation}
+\begin{equation*}
     \neg x_{u, i} \lor \neg x_{v, j} \quad \forall e = \{u, v\} \in E, \forall i, j \in \{1, \dots, k\} \text{ with } |i - j| < d(e). \tag{11}
-\end{equation}
+\end{equation*}
 By Lemma 1 of \cite{Faber2024SAT}, the number of edge clauses in (11) is $\sum_{e \in E} \big(k(2d(e) - 1) - (d(e)^2 - d(e))\big) = \mathcal{O}(k \cdot |E| \cdot (2\bar{d} - 1))$, which grows linearly with both the color bound $k$ and the average edge weight $\bar{d}$. In our implementation (\texttt{src/sat\_pairwise/}), both multi-shot and incremental descending linear search are provided for \texttt{ASS-S-B}; in incremental mode, the CNF is built once at $H(G)$ and progressively tightened to bound $k$ by asserting unit clauses $\neg x_{v, c}$ for all $v \in V$ and all forbidden colors $c \in \{k+1, \dots, UB_{\text{prev}}\}$.
 
 \subsection{Partial-Ordering / Order Encodings (\texttt{POP-S-B} and \texttt{POPH-S-B})}
@@ -152,17 +155,17 @@ A major bottleneck of the assignment-based encoding \texttt{ASS-S-B} on the Band
 Instead of directly encoding equality $c(v) = i$, the partial-ordering model introduces a Boolean variable $y_{v, i} \in \{\text{True}, \text{False}\}$ for each vertex $v \in V$ and each color $i \in \{1, \dots, k\}$ to represent the strict inequality $c(v) > i$ (i.e., $y_{v, i} = \text{True}$ if and only if the color assigned to vertex $v$ is strictly greater than $i$; equivalently, $\neg y_{v, i}$ indicates $c(v) \le i$). Under this staircase representation, the color of vertex $v$ is uniquely determined as the smallest index $i \in \{1, \dots, k\}$ such that $y_{v, i} = \text{False}$.
 
 For every vertex $v \in V$, a valid order assignment over $\{1, \dots, k\}$ is enforced by two sets of clauses:
-\begin{align}
+\begin{align*}
     \neg y_{v, k} &\quad \forall v \in V, \tag{12a} \\
     y_{v, i} \lor \neg y_{v, i+1} &\quad \forall v \in V, \forall i \in \{1, \dots, k - 1\}. \tag{12b}
-\end{align}
+\end{align*}
 Here, the unit clause~(12a) enforces the upper bound $c(v) \le k$ (no vertex can receive a color strictly greater than $k$), while the binary clause~(12b) enforces monotonicity/transitivity ($y_{v, i+1} \implies y_{v, i}$, meaning that if $c(v) > i + 1$, then necessarily $c(v) > i$). Consequently, the sequence $(y_{v, 1}, \dots, y_{v, k})$ forms a non-increasing unary vector $(1, \dots, 1, 0, \dots, 0)$, which implicitly guarantees that each vertex receives \emph{exactly one} color in $\{1, \dots, k\}$ without requiring any separate ALO or AMO cardinality constraints. For boundary indices outside $\{1, \dots, k\}$, we follow the convention of~\cite{Faber2024SAT}: $y_{v, i} \equiv \text{True}$ for all $i < 1$ (since $c(v) \ge 1 > i$ always holds) and $y_{v, i} \equiv \text{False}$ for all $i > k$.
 
 Using the order variables, vertex $u$ receives color $i$ ($c(u) = i$) if and only if $c(u) > i - 1$ and $c(u) \le i$, which corresponds to the conjunction $(y_{u, i-1} \land \neg y_{u, i})$. For any edge $e = \{u, v\} \in E$ with bandwidth demand $d(e)$, if $c(u) = i$, then vertex $v$ cannot take any color in the forbidden interval $[i - d(e) + 1, i + d(e) - 1]$; in other words, $v$ must satisfy either $c(v) \le i - d(e)$ (represented by $\neg y_{v, i - d(e)}$) or $c(v) \ge i + d(e)$ (i.e., $c(v) > i + d(e) - 1$, represented by $y_{v, i + d(e) - 1}$). This implication $(y_{u, i-1} \land \neg y_{u, i}) \implies (\neg y_{v, i - d(e)} \lor y_{v, i + d(e) - 1})$ translates directly into a single 4-literal clause for each edge $e = \{u, v\} \in E$ and each color $i \in \{1, \dots, k\}$:
-\begin{equation}
+\begin{equation*}
     \neg y_{u, i-1} \lor y_{u, i} \lor \neg y_{v, i - d(e)} \lor y_{v, i + d(e) - 1} \quad \forall e = \{u, v\} \in E, \forall i \in \{1, \dots, k\}. \tag{19}
-\end{equation}
-When an index falls outside $\{1, \dots, k\}$, False literals are omitted from the clause: specifically, for $i = 1$, since $y_{u, 0} \equiv \text{True}$ ($\neg y_{u, 0} \equiv \text{False}$) and $1 - d(e) < 1$ ($\neg y_{v, 1 - d(e)} \equiv \text{False}$), Equation~(19) simplifies to the binary clause $(y_{u, 1} \lor y_{v, d(e)})$ (or the unit clause $y_{u, 1}$ if $d(e) > k$). Similarly, $\neg y_{v, i - d(e)}$ is included only when $i - d(e) \ge 1$, and $y_{v, i + d(e) - 1}$ is included only when $i + d(e) - 1 \le k$. Note that Equation~(19) is symmetric with respect to $u$ and $v$, so it only needs to be stated once per undirected edge $e = \{u, v\} \in E$.
+\end{equation*}
+When an index falls outside $\{1, \dots, k\}$, False literals are omitted from the clause: specifically, for $i = 1$, since $y_{u, 0} \equiv \text{True}$ ($\neg y_{u, 0} \equiv \text{False}$) and $1 - d(e) < 1$ ($\neg y_{v, 1 - d(e)} \equiv \text{False}$), Equation~(19) simplifies to the binary clause $(y_{u, 1} \lor y_{v, d(e)})$ (or the unit clause $y_{u, 1}$ if $d(e) > k$). Similarly, $\neg y_{v, i - d(e)}$ is included only when $i - d(e) \ge 1$, and $y_{v, i + d(e) - 1}$ is included only when $i + d(e) - 1 \le k$. Note that because every vertex $u$ receives a unique color $i \in \{1, \dots, k\}$, stating the family of clauses~(19) over all $i \in \{1, \dots, k\}$ for one orientation $(u, v)$ of each undirected edge $e = \{u, v\} \in E$ is already logically equivalent to the symmetric bandwidth constraint $|c(u) - c(v)| \ge d(e)$.
 
 Crucially, because interval conditions $c(v) \le i - d(e)$ and $c(v) \ge i + d(e)$ are each expressed by a \emph{single} order literal rather than enumerating all forbidden colors, \texttt{POP-S-B} requires only $k \cdot |V|$ variables and $k \cdot |V| + k \cdot |E| = \mathcal{O}(k \cdot (|V| + |E|))$ clauses. Its formula size is therefore completely independent of the edge distances $d(e)$.
 
@@ -170,17 +173,17 @@ Crucially, because interval conditions $c(v) \le i - d(e)$ and $c(v) \ge i + d(e
 While \texttt{POP-S-B} achieves an asymptotic reduction in clause count, its distance constraints~(19) are 4-literal clauses (4-CNF), which require more literals to be assigned before triggering Unit Propagation (UP) in CDCL SAT solvers compared to shorter clauses. The hybrid encoding \texttt{POPH-S-B} addresses this by combining both the order variables $y_{v, i}$ ($c(v) > i$) and the assignment variables $x_{v, i}$ ($c(v) = i$) for all $v \in V$ and $i \in \{1, \dots, k\}$.
 
 In \texttt{POPH-S-B}, the boundary and transitivity clauses~(12a)--(12b) on $y_{v, i}$ are retained, and channeling clauses are added to enforce the equivalence $x_{v, 1} \iff \neg y_{v, 1}$ and $x_{v, i} \iff (y_{v, i-1} \land \neg y_{v, i})$ for $i \in \{2, \dots, k\}$:
-\begin{align}
+\begin{align*}
     x_{v, 1} \lor y_{v, 1} &\quad \forall v \in V, \tag{16a} \\
     \neg x_{v, 1} \lor \neg y_{v, 1} &\quad \forall v \in V, \tag{16b} \\
     \neg x_{v, i} \lor y_{v, i-1} &\quad \forall v \in V, \forall i \in \{2, \dots, k\}, \tag{16c} \\
     \neg x_{v, i} \lor \neg y_{v, i} &\quad \forall v \in V, \forall i \in \{2, \dots, k\}, \tag{16d} \\
     x_{v, i} \lor \neg y_{v, i-1} \lor y_{v, i} &\quad \forall v \in V, \forall i \in \{2, \dots, k\}. \tag{16e}
-\end{align}
-By substituting $x_{u, i}$ for $(y_{u, i-1} \land \neg y_{u, i})$ in the antecedent of the edge constraint, the 4-literal clause~(19) is shortened to a 3-literal clause (3-CNF) directed from endpoint $u$ to endpoint $v$ (and symmetrically from $v$ to $u$):
-\begin{equation}
-    \neg x_{u, i} \lor \neg y_{v, i - d(e)} \lor y_{v, i + d(e) - 1} \quad \forall \{u, v\} \in E, \forall (u, v) \in \{(u, v), (v, u)\}, \forall i \in \{1, \dots, k\}. \tag{20}
-\end{equation}
+\end{align*}
+By substituting $x_{a, i}$ for $(y_{a, i-1} \land \neg y_{a, i})$ in the antecedent of the edge constraint, the 4-literal clause~(19) is shortened to a 3-literal clause (3-CNF), which we instantiate in both directions $(a, b) \in \{(u, v), (v, u)\}$ to strengthen unit propagation:
+\begin{equation*}
+    \neg x_{a, i} \lor \neg y_{b, i - d(e)} \lor y_{b, i + d(e) - 1} \quad \forall e = \{u, v\} \in E,\; \forall (a, b) \in \{(u, v), (v, u)\},\; \forall i \in \{1, \dots, k\}. \tag{20}
+\end{equation*}
 Thus, \texttt{POPH-S-B} uses $2k \cdot |V|$ Boolean variables and $(4k - 1)|V| + 2k|E| = \mathcal{O}(k \cdot (|V| + |E|))$ clauses, trading a constant factor of two in variables and edge clauses for 3-CNF bandwidth constraints while preserving independence from $\bar{d}$.
 
 \subsection{Multi-shot SAT vs. Incremental SAT Solving}
@@ -204,7 +207,7 @@ In the multi-shot strategy, each decision query for a candidate bound $k$ is tre
 A key structural property of both the assignment and partial-ordering encodings is that the CNF formula for $k - 1$ colors can be obtained from the formula for $k$ colors simply by forbidding color $k$ at every vertex, without removing any existing clauses. In our incremental strategy:
 \begin{itemize}
     \item The CNF formula $\varphi(G, H(G))$ is constructed and loaded into the SAT solver \emph{only once} at the initial greedy upper bound $H(G)$.
-    \item To test a smaller target bound $k < H(G)$ in \texttt{POP-S-B} and \texttt{POPH-S-B}, we append the unit clauses $\neg y_{v, k}$ for all $v \in V$ directly into the persistent solver via \texttt{solver.add\_clause([-y[v, k]])}. By unit propagation on the transitivity clauses~(12b) ($y_{v, i} \lor \neg y_{v, i+1}$) and channeling clauses~(16c), setting $y_{v, k} = \text{False}$ automatically forces $y_{v, c} = \text{False}$ and $x_{v, c+1} = \text{False}$ for all higher colors $c \ge k$, restricting every vertex to colors in $\{1, \dots, k\}$. (Analogously, in incremental \texttt{ASS-S-B}, we add the unit clauses $\neg x_{v, c}$ for all $v \in V$ and $c \in \{k + 1, \dots, UB_{\text{prev}}\}$).
+    \item To test a smaller target bound $k < H(G)$ in \texttt{POP-S-B} and \texttt{POPH-S-B}, we append the unit clauses $\neg y_{v, k}$ for all $v \in V$ directly into the persistent solver via \texttt{solver.add\_clause([-y[v, k]])}. By unit propagation on the transitivity clauses~(12b) ($y_{v, i} \lor \neg y_{v, i+1}$) and channeling clauses~(16c), setting $y_{v, k} = \text{False}$ automatically forces $y_{v, c} = \text{False}$ for all $c \in \{k, \dots, H(G)\}$ and $x_{v, c} = \text{False}$ for all $c \in \{k + 1, \dots, H(G)\}$, restricting every vertex to colors in $\{1, \dots, k\}$. (Analogously, in incremental \texttt{ASS-S-B}, we add the unit clauses $\neg x_{v, c}$ for all $v \in V$ and $c \in \{k + 1, \dots, UB_{\text{prev}}\}$).
 \end{itemize}
 Because adding permanent unit clauses monotonically restricts the search space as $k$ decreases, all conflict clauses learned by the CDCL solver at larger bounds remain logically valid at smaller bounds. Consequently, incremental SAT preserves the solver's learned clauses, variable activity scores (VSIDS), and phase-saving heuristics across consecutive iterations, eliminating redundant re-encoding and accelerating the final UNSAT proof at $k = \chi_{\text{BCP}}(G) - 1$. In our implementation, both strategies are executed inside an isolated worker process monitored via an inter-process pipe so that hard timeouts can preempt native C++ SAT calls while preserving the best incumbent coloring $(LB, UB)$ found so far.
 
@@ -216,39 +219,43 @@ To objectively benchmark our SAT encodings against established exact optimizatio
 Let $H = H(G)$ denote the initial greedy upper bound. All three ILP formulations are warm-started with the DSatur greedy coloring:
 
 \paragraph{1. Assignment Model (\texttt{ASS-I-B}).}
-Using binary variables $x_{v, i} \in \{0, 1\}$ ($x_{v, i} = 1 \iff c(v) = i$) and a continuous span variable $z \in [0, H]$:
-\begin{align}
-    \min \quad & z \tag{3a} \\
-    \text{s.t.} \quad & \sum_{i=1}^{H} x_{v, i} = 1 && \forall v \in V, \tag{3b} \\
-    & z \ge i \cdot x_{v, i} && \forall v \in V, \forall i \in \{1, \dots, H\}, \tag{3c} \\
-    & x_{u, i} + x_{v, j} \le 1 && \forall e = \{u, v\} \in E, \forall i, j \in \{1, \dots, H\} : |i - j| < d(e). \tag{3d}
-\end{align}
+Using binary variables $x_{v, i} \in \{0, 1\}$ ($x_{v, i} = 1 \iff c(v) = i$) and a continuous span variable $z_{\max} \in [0, H]$:
+\begin{align*}
+    \min \quad & z_{\max} \\
+    \text{s.t.} \quad & \sum_{i=1}^{H} x_{v, i} = 1 && \forall v \in V, \tag{3a} \\
+    & x_{u, i} + x_{v, j} \le 1 && \forall e = \{u, v\} \in E,\; \forall i, j \in \{1, \dots, H\} : |i - j| < d(e), \tag{3b} \\
+    & z_{\max} \ge i \cdot x_{v, i} && \forall v \in V,\; \forall i \in \{1, \dots, H\}, \tag{3c} \\
+    & x_{v, i} \in \{0, 1\},\; z_{\max} \in [0, H] && \forall v \in V,\; \forall i \in \{1, \dots, H\}. \tag{3d}
+\end{align*}
 
 \paragraph{2. Partial-Ordering Model (\texttt{POP-I-B}).}
-Using binary order variables $y_{v, i} \in \{0, 1\}$ ($y_{v, i} = 1 \iff c(v) > i$) and global span indicators $y_{q, i} \in \{0, 1\}$ ($y_{q, i} = 1 \iff z_{\max} > i$), with boundary conventions $y_{v, H} = y_{q, H} = 0$, $y_{w, j} \equiv 1$ for $j < 1$, and $y_{w, j} \equiv 0$ for $j > H$:
-\begin{align}
-    \min \quad & 1 + \sum_{i=1}^{H} y_{q, i} \tag{4a} \\
-    \text{s.t.} \quad & y_{v, i} \ge y_{v, i+1}, \quad y_{q, i} \ge y_{q, i+1}, \quad y_{q, i} \ge y_{v, i} && \forall v \in V, \forall i \in \{1, \dots, H-1\}, \tag{4b} \\
-    & (y_{u, i-1} - y_{u, i}) + (y_{v, i - d(e)} - y_{v, i + d(e) - 1}) \le 1 && \forall e = \{u, v\} \in E, \forall i \in \{1, \dots, H\}. \tag{17}
-\end{align}
+Using binary order variables $y_{v, i} \in \{0, 1\}$ ($y_{v, i} = 1 \iff c(v) > i$) and global span indicators $y_{q, i} \in \{0, 1\}$ ($y_{q, i} = 1 \iff z_{\max} > i$), with boundary conventions $y_{w, j} \equiv 1$ for $j < 1$ and $y_{w, j} \equiv 0$ for $j > H$:
+\begin{align*}
+    \min \quad & 1 + \sum_{i=1}^{H} y_{q, i} \\
+    \text{s.t.} \quad & y_{v, H} = y_{q, H} = 0 && \forall v \in V, \tag{4a} \\
+    & y_{v, i} \ge y_{v, i+1}, \quad y_{q, i} \ge y_{q, i+1} && \forall v \in V,\; \forall i \in \{1, \dots, H-1\}, \tag{4b} \\
+    & y_{q, i} \ge y_{v, i} && \forall v \in V,\; \forall i \in \{1, \dots, H-1\}, \tag{4e} \\
+    & (y_{u, i-1} - y_{u, i}) + (y_{v, i - d(e)} - y_{v, i + d(e) - 1}) \le 1 && \forall e = \{u, v\} \in E,\; \forall i \in \{1, \dots, H\}, \tag{17} \\
+    & y_{v, i}, y_{q, i} \in \{0, 1\} && \forall v \in V,\; \forall i \in \{1, \dots, H\}. \tag{4f}
+\end{align*}
 
 \paragraph{3. Hybrid Partial-Ordering Model (\texttt{POPH-I-B}).}
-Combines both $x_{v, i}$ and $y_{v, i}$ via the channeling equalities $x_{v, 1} = 1 - y_{v, 1}$ and $x_{v, i} = y_{v, i-1} - y_{v, i}$ ($\forall i \in \{2, \dots, H\}$), simplifying the bandwidth separation constraint~(17) to:
-\begin{equation}
-    x_{u, i} + y_{v, i - d(e)} - y_{v, i + d(e) - 1} \le 1 \quad \forall e = \{u, v\} \in E, \forall i \in \{1, \dots, H\}. \tag{18}
-\end{equation}
+Combines both $x_{v, i} \in \{0, 1\}$ and $y_{v, i} \in \{0, 1\}$ via the channeling equalities $x_{v, 1} = 1 - y_{v, 1}$ and $x_{v, i} = y_{v, i-1} - y_{v, i}$ ($\forall i \in \{2, \dots, H\}$), simplifying the bandwidth separation constraint~(17) to:
+\begin{equation*}
+    x_{u, i} + y_{v, i - d(e)} - y_{v, i + d(e) - 1} \le 1 \quad \forall e = \{u, v\} \in E,\; \forall i \in \{1, \dots, H\}. \tag{18}
+\end{equation*}
 
 \subsection{Constraint Programming (CP / CP-SAT) Model}
 Unlike SAT and ILP, which binarize the color domain, our CP formulation directly declares an integer variable $c(v) \in \{1, \dots, H(G)\}$ for each vertex $v \in V$ and an objective variable $z_{\max} \in \{1, \dots, H(G)\}$:
-\begin{equation}
+\begin{equation*}
     \min \; z_{\max} \quad \text{s.t.} \quad |c(u) - c(v)| \ge d(u, v) \;\; \forall \{u, v\} \in E, \quad 1 \le c(v) \le z_{\max} \le H(G) \;\; \forall v \in V.
-\end{equation}
+\end{equation*}
 This model is executed on \texttt{OR-Tools CP-SAT} (via \texttt{AddAbsEquality}) and \texttt{IBM ILOG CPLEX CP Optimizer} (via \texttt{DOcplex CP}).
 
 \section{Experimental Evaluation on 33 GEOM Instances}
 
 \subsection{Experimental Setup}
-All experiments were executed across the complete suite of 33 \texttt{GEOM} instances under a uniform hard wall-clock timeout of \textbf{120 seconds (2 minutes) per instance}, yielding 726 benchmark runs across 22 solver configurations (10 \texttt{ASS-S-B} variants, 4 \texttt{POP-S-B}/\texttt{POPH-S-B} variants, 6 ILP configurations on Gurobi and CPLEX MIP, and 2 CP solvers on OR-Tools CP-SAT and CPLEX CP Optimizer) stored in three standardized log files under \texttt{results/raw\_logs/} (\texttt{benchmark\_ass.csv}, \texttt{benchmark\_pop.csv}, and \texttt{benchmark\_baselines.csv}). All SAT encodings were solved single-threadedly using \texttt{CaDiCaL} (\texttt{cadical153} via PySAT~\cite{Ignatiev2018PySAT,Biere2024CaDiCaL}) inside an isolated child process with inter-process pipe streaming so that hard timeouts preempt native C++ SAT calls accurately while preserving the best validated coloring $(LB, UB)$ found prior to termination. For exact baselines, \texttt{OR-Tools CP-SAT}~\cite{ORTools2024} was configured with 8 search workers, while \texttt{Gurobi Optimizer}~\cite{Gurobi2025} and \texttt{IBM ILOG CPLEX Optimization Studio} (both MIP and CP Optimizer)~\cite{CPLEX2022} were executed under official \textbf{Academic Licenses} without variable or constraint size limitations.
+All benchmark experiments were conducted on a machine equipped with an AMD Ryzen 7 7735HS processor @ 3.20\,GHz, 16\,GB RAM, running 64-bit Windows 11. Experiments were executed across the complete suite of 33 \texttt{GEOM} instances under a uniform hard wall-clock timeout of \textbf{120 seconds (2 minutes) per instance}, yielding 726 benchmark runs across 22 solver configurations (10 \texttt{ASS-S-B} variants, 4 \texttt{POP-S-B}/\texttt{POPH-S-B} variants, 6 ILP configurations on Gurobi and CPLEX MIP, and 2 CP solvers on OR-Tools CP-SAT and CPLEX CP Optimizer) stored in three standardized log files under \texttt{results/raw\_logs/} (\texttt{benchmark\_ass.csv}, \texttt{benchmark\_pop.csv}, and \texttt{benchmark\_baselines.csv}). All SAT encodings were solved single-threadedly using \texttt{CaDiCaL} (\texttt{cadical153} via PySAT~\cite{Ignatiev2018PySAT,Biere2024CaDiCaL}) inside an isolated child process with inter-process pipe streaming so that hard timeouts preempt native C++ SAT calls accurately while preserving the best validated coloring $(LB, UB)$ found prior to termination. For exact baselines, \texttt{OR-Tools CP-SAT}~\cite{ORTools2024} was configured with 8 search workers, while \texttt{Gurobi Optimizer}~\cite{Gurobi2025} and \texttt{IBM ILOG CPLEX Optimization Studio} (both MIP and CP Optimizer)~\cite{CPLEX2022} were executed under official \textbf{Academic Licenses} without variable or constraint size limitations.
 
 \subsection{Evaluation of \texttt{ASS-S-B}: Impact of AMO Encodings and Solving Modes}
 % [Thành viên 1 phụ trách phân tích thực nghiệm ASS-S-B, 5 biến thể AMO và so sánh kích thước mã hóa]
@@ -445,35 +452,8 @@ In this study, we implemented and evaluated SAT encodings for the Bandwidth Colo
     \item \textbf{Consistent Advantage of Incremental SAT Solving:} Unit-clause color tightening ($\neg y_{v, k}$ in \texttt{POP}/\texttt{POPH} and $\neg x_{v, c}$ in \texttt{ASS-S-B}) cuts Python CNF encoding overhead by \textbf{18.7$\times$--25.8$\times$}, accelerates total runtime by \textbf{1.47$\times$--1.96$\times$} on commonly solved instances via learned-clause and VSIDS preservation, and yields the tightest upper bounds across the entire benchmark suite.
 \end{enumerate}
 
-\section*{Referenced Modules, Third-Party Libraries, and Software Licenses}
-All core SAT encodings (\texttt{ASS-S-B} with five explicit At-Most-One encodings, \texttt{POP-S-B}, and \texttt{POPH-S-B}), descending linear search controllers (Multi-shot and Incremental SAT), exact ILP/CP model builders, solution validation, benchmark automation, and plotting scripts were implemented by our team. To maintain full academic transparency and reproducibility, Table~\ref{tab:external_references} explicitly declares all modules, algorithms, datasets, third-party solver backends, and commercial software licenses referenced or utilized in this study.
-
-\begin{table}[pos=htbp]
-\centering
-\caption{Declaration of referenced implementations, external datasets, third-party libraries, and software licenses used in our project.}
-\label{tab:external_references}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{7.7cm}}
-\toprule
-\textbf{Project Module / File} & \textbf{External Source / Library} & \textbf{Scope of Reference and Usage} \\
-\midrule
-\texttt{src/common/bounds.py}\newline (\texttt{greedy\_dsatur\_bcp}) & Official repository of Faber et al.~\cite{Faber2024SAT} (\texttt{popsatgcpbcp}) & Adapted directly from \texttt{DSaturBandwidth} in \texttt{Heuristiken.py} to reproduce the exact initial greedy upper bounds $H(G)$ reported in the reference paper. \\
-\addlinespace
-\texttt{src/common/}\newline \texttt{graph\_loader.py}\newline \& \texttt{data/GEOM/} & Michael Trick~\cite{Trick2002COLOR}; Faber et al.~\cite{Faber2024SAT} & All 33 DIMACS \texttt{.col} \texttt{GEOM} graphs; self-loop omission logic matching \texttt{Utility.py} of \texttt{popsatgcpbcp}; reference optimal bounds (\texttt{TABLE5\_OPTIMAL}) transcribed from Table~5 of~\cite{Faber2024SAT}. \\
-\addlinespace
-\texttt{src/sat\_pairwise/}\newline \& \texttt{src/sat\_order/} & \texttt{PySAT}~\cite{Ignatiev2018PySAT}; \texttt{CaDiCaL 1.5.3}~\cite{Biere2024CaDiCaL} & Formulations derived from~\cite{Faber2024SAT,Sinz2005Card,Klieber2007Commander,Chen2010Product} and coded explicitly by our team; uses \texttt{PySAT} (\texttt{CNF}, \texttt{IDPool}, \texttt{Solver}) to invoke \texttt{CaDiCaL}, with \texttt{CardEnc} supported as an optional fallback for extra AMO types. \\
-\addlinespace
-\texttt{src/exact\_baselines/}\newline \texttt{ilp\_solvers.py} & \texttt{Gurobi} (\texttt{gurobipy})~\cite{Gurobi2025}; \texttt{IBM ILOG CPLEX} (\texttt{cplex})~\cite{CPLEX2022} & ILP models (\texttt{ASS-I-B}, \texttt{POP-I-B}, \texttt{POPH-I-B}) implemented from~\cite{Faber2024SAT,Dias2021BMCP} and executed via \texttt{Gurobi} and \texttt{CPLEX MIP} backends under official \textbf{Academic Licenses}. \\
-\addlinespace
-\texttt{src/exact\_baselines/}\newline \texttt{cp\_solvers.py} & \texttt{OR-Tools CP-SAT}~\cite{ORTools2024}; \texttt{DOcplex CP}~\cite{CPLEX2022} & Direct integer CP model~\cite{Dias2021BMCP,Faber2024SAT} executed on open-source \texttt{Google OR-Tools} (Apache 2.0) and \texttt{IBM CPLEX CP Optimizer} under an \textbf{IBM Academic Initiative License}. \\
-\addlinespace
-\texttt{scripts/}\newline \texttt{plot\_cnsplots.py}\newline \& \texttt{report/} & \texttt{cnsplots}, \texttt{matplotlib}, \texttt{pandas}; Elsevier \texttt{cas-sc.cls} & Publication styling via \texttt{cnsplots} (\url{https://cnsplots.farid.one/latest/}); report formatted using the official Elsevier single-column \texttt{cas-sc} LaTeX class. \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-\textbf{Commercial Solver Licensing Note.} All experiments involving \texttt{Gurobi Optimizer} and \texttt{IBM ILOG CPLEX Optimization Studio} (both \texttt{CPLEX MIP} and \texttt{CPLEX CP Optimizer}) were conducted legitimately using registered \emph{Academic Licenses} provided for university research and coursework. This ensured that all large-scale \texttt{GEOM} formulations (up to $|V| = 120$, $|E| = 1{,}491$, and over $1.7 \times 10^6$ constraints) were evaluated at full scale without Community Edition model-size restrictions.
+\paragraph{Limitations and Future Work.}
+Despite the strong scalability of \texttt{POP-S-B (incremental)}, two main limitations remain. First, on the three hardest dense instances---\texttt{GEOM100a}, \texttt{GEOM110b}, and \texttt{GEOM120b}---the solver discovers optimal or improved colorings ($UB = 66$, $77$, and $84$, respectively) but cannot complete the final UNSAT optimality proof within the 120\,s budget. Second, descending linear search decrements the candidate bound step by step from the greedy upper bound $H(G)$, which incurs extra SAT calls whenever $H(G)$ lies far above the true optimum $\chi_{\text{BCP}}(G)$. Promising directions for future work include replacing pure linear search with binary or exponential-backoff search strategies, computing tighter initial lower bounds (e.g., via weighted clique or shortest-path relaxations), and incorporating sound symmetry-breaking constraints (such as color-reversal symmetry $c(v) \mapsto k + 1 - c(v)$ on a selected high-degree vertex) to prune redundant UNSAT subtrees.
 
 \section*{Data Availability}
 All source code, benchmark instances (\texttt{GEOM}), experimental logs, and plotting scripts are publicly available at: \url{https://github.com/dxbang1383/BCP}.

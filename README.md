@@ -3,7 +3,7 @@
 Course project (Assignment 2 — *Modern Topics in Computer Science*, Fall 2026–2027, VNU-UET) evaluating SAT encodings, solving strategies, and exact ILP/CP baselines for the **Bandwidth Coloring Problem (BCP)** across all **33 DIMACS `GEOM` benchmark instances**, reproducing and extending Faber, Jabrayilov, and Mutzel (SAT 2024).
 
 - **Reference Paper:** D. Faber, A. Jabrayilov, and P. Mutzel, *"SAT Encoding of Partial Ordering Models for Graph Coloring Problems"*, SAT 2024 ([PDF](docs/1%20-%204%20-%20Graph%20Coloring%20Problems%20and%20Bandwidth%20Coloring%20Problem.pdf)).
-- **Reports (Elsevier `cas-sc`):** English ([report/main.pdf](report/main.pdf) | [main.tex](report/main.tex)) & Vietnamese ([report/main_vi.pdf](report/main_vi.pdf) | [main_vi.tex](report/main_vi.tex)).
+- **Reports (Elsevier `cas-sc`):** English ([report/main.pdf](report/main.pdf) | [main.tex](report/main.tex)).
 
 ---
 
@@ -12,7 +12,6 @@ Course project (Assignment 2 — *Modern Topics in Computer Science*, Fall 2026�
 ```text
 BCP/
 ├── data/GEOM/                    # 33 DIMACS GEOM instances (GEOM20..GEOM120b)
-├── docs/                         # Reference paper, assignment requirements, report template
 ├── src/
 │   ├── common/                   # Graph loader, DSatur H(G), lower bound L(G), solution validator
 │   ├── sat_pairwise/             # ASS-S-B with 5 explicit AMO encodings (Multi-shot & Incremental)

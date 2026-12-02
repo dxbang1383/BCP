@@ -14,24 +14,32 @@
 \renewcommand{\rmdefault}{cmr}
 \renewcommand{\sfdefault}{cmss}
 \renewcommand{\ttdefault}{cmtt}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\refname}{Tài liệu tham khảo}
 
 \begin{document}
 \let\WriteBookmarks\relax
+\let\printorcid\relax
 \def\floatpagepagefraction{1}
 \def\textpagefraction{.001}
 
 \shorttitle{Mã hóa SAT cho Bài toán Tô màu Băng thông trên Bộ dữ liệu GEOM}
-\shortauthors{Đỗ Xuân Bằng, Tô Đức Anh, Trần Đức Diễn}
+\shortauthors{Trần Đức Diễn, Đỗ Xuân Bằng, Tô Đức Anh}
 
 \title [mode = title]{Các Phương pháp Mã hóa SAT cho Bài toán Tô màu Băng thông (Bandwidth Coloring Problem)}
 
-\author{{Đỗ Xuân Bằng}}
-\author{{Tô Đức Anh}}
-\author{{Trần Đức Diễn}}
-\affiliation[1]{organization={Khoa Công nghệ Thông tin, Trường Đại học Công nghệ, Đại học Quốc gia Hà Nội, 144 Xuân Thủy, Cầu Giấy, Hà Nội, Việt Nam}}
+\author[1]{Trần Đức Diễn}
+\author[1]{Đỗ Xuân Bằng}
+\author[1]{Tô Đức Anh}
+\affiliation[1]{organization={Khoa Công nghệ Thông tin, Trường Đại học Công nghệ, Đại học Quốc gia Hà Nội},
+    addressline={144 Xuân Thủy, Cầu Giấy},
+    city={Hà Nội},
+    postcode={100000},
+    country={Việt Nam}}
 
 \begin{abstract}
-Trong báo cáo này, chúng tôi nghiên cứu và đánh giá các phương pháp mã hóa Thỏa mãn Mệnh đề Logic (Boolean Satisfiability --- SAT) cho Bài toán Tô màu Băng thông (Bandwidth Coloring Problem --- BCP) trên bộ dữ liệu chuẩn gồm 33 đồ thị hình học (\texttt{GEOM}). Cụ thể, chúng tôi cài đặt và so sánh phương pháp mã hóa dựa trên phép gán / từng cặp (\texttt{ASS-S-B}) kết hợp với các ràng buộc lực lượng Nhiều-nhất-một (At-Most-One --- AMO: Pairwise, Sequential Counter, Binary, Commander và Product thông qua thư viện PySAT) với các phương pháp mã hóa dựa trên thứ tự từng phần / thứ tự (\texttt{POP-S-B} và \texttt{POPH-S-B}) được đề xuất bởi Faber, Jabrayilov và Mutzel (SAT 2024). Cả hai chiến lược giải SAT nhiều lần độc lập (Multi-shot SAT) và giải SAT tăng trưởng (Incremental SAT) đều được khảo sát và đối sánh với các mô hình giải chính xác bằng Quy hoạch Tuyến tính Nguyên (ILP: Gurobi, CPLEX MIP) và Lập trình Ràng buộc (CP: CPLEX CP, OR-Tools CP-SAT).
+Trong báo cáo này, chúng tôi nghiên cứu và đánh giá các phương pháp mã hóa Thỏa mãn Mệnh đề Logic (Boolean Satisfiability --- SAT) cho Bài toán Tô màu Băng thông (Bandwidth Coloring Problem --- BCP) trên bộ dữ liệu chuẩn gồm 33 đồ thị hình học (\texttt{GEOM}). Cụ thể, chúng tôi cài đặt và so sánh phương pháp mã hóa dựa trên phép gán / từng cặp (\texttt{ASS-S-B}) kết hợp với 5 ràng buộc lực lượng Nhiều-nhất-một (At-Most-One --- AMO: Pairwise, Sequential Counter, Binary, Commander và Product) với các phương pháp mã hóa dựa trên thứ tự từng phần / thứ tự (\texttt{POP-S-B} và \texttt{POPH-S-B}) được đề xuất bởi Faber, Jabrayilov và Mutzel (SAT 2024), giải bằng \texttt{CaDiCaL} thông qua PySAT. Cả hai chiến lược giải SAT nhiều lần độc lập (Multi-shot SAT) và giải SAT tăng trưởng (Incremental SAT) đều được khảo sát và đối sánh với các mô hình giải chính xác bằng Quy hoạch Tuyến tính Nguyên (ILP: Gurobi, CPLEX MIP) và Lập trình Ràng buộc (CP: CPLEX CP, OR-Tools CP-SAT).
 \end{abstract}
 
 \begin{keywords}
@@ -40,20 +48,22 @@ Bài toán Tô màu Băng thông \sep Mã hóa SAT \sep Mã hóa Thứ tự \sep
 
 \maketitle
 
-\section{Giới thiệu (Introduction)}
+\section{Giới thiệu}
 % [Thành viên 1 phụ trách]
 Bài toán Tô màu Đồ thị (Graph Coloring Problem --- GCP) là một trong những bài toán NP-khó nền tảng nhất trong tối ưu tổ hợp và khoa học máy tính lý thuyết. Cho một đồ thị vô hướng $G = (V, E)$, bài toán GCP yêu cầu gán các số nguyên dương (gọi là \emph{màu}) cho các đỉnh sao cho không có hai đỉnh kề nhau nào có cùng màu, đồng thời cực tiểu hóa tổng số màu được sử dụng. Trong nhiều ứng dụng thực tế---nổi bật nhất là bài toán phân bổ tần số trong mạng thông tin vô tuyến \cite{Dias2021BMCP}, cấp phát thanh ghi và lập lịch thời khóa biểu---các thực thể kề nhau không chỉ đòi hỏi nhãn khác nhau mà còn cần một khoảng cách đủ lớn giữa các giá trị được gán để ngăn chặn nhiễu tín hiệu. Sự tổng quát hóa tự nhiên này dẫn đến \emph{Bài toán Tô màu Băng thông} (Bandwidth Coloring Problem --- BCP).
 
 Trong bài toán BCP, mỗi cạnh $e = \{u, v\} \in E$ được gắn với một trọng số nguyên dương $d(e) \in \mathbb{N}^+$ biểu thị khoảng cách tối thiểu bắt buộc giữa hai màu được gán cho hai đầu mút $u$ và $v$. Một phép tô màu $c: V \to \mathbb{N}^+$ là hợp lệ nếu $|c(u) - c(v)| \ge d(\{u, v\})$ thỏa mãn với mọi $\{u, v\} \in E$, và mục tiêu là cực tiểu hóa màu lớn nhất được gán $\max_{v \in V} c(v)$ (thường gọi là \emph{độ trải màu} hay \emph{span}). Do sự hiện diện của các ràng buộc khoảng cách không đồng nhất, các phép rút gọn đồ thị và kỹ thuật phá vỡ đối xứng tiêu chuẩn của GCP (chẳng hạn như hoán vị nhãn màu tùy ý hoặc tô màu trước cho một clique) không còn áp dụng trực tiếp được nữa, khiến BCP trở thành một bài toán đầy thách thức về mặt tính toán ngay cả trên các đồ thị cỡ trung bình từ 60 đến 120 đỉnh.
 
-Gần đây, Faber, Jabrayilov và Mutzel \cite{Faber2024SAT} đã xem xét lại các phương pháp mã hóa SAT cho bài toán tô màu đồ thị và tổng quát hóa phương pháp mã hóa thứ tự từng phần (partial-ordering / order encoding) sang bài toán BCP. Trong dự án này, chúng tôi thực hiện một nghiên cứu thực nghiệm chuyên sâu về các phương pháp mã hóa SAT cho BCP trên bộ dữ liệu chuẩn gồm 33 đồ thị hình học (\texttt{GEOM}) do Michael Trick giới thiệu. Các đóng góp chính của chúng tôi bao gồm:
+Gần đây, Faber, Jabrayilov và Mutzel \cite{Faber2024SAT} đã xem xét lại các phương pháp mã hóa SAT cho bài toán tô màu đồ thị và tổng quát hóa phương pháp mã hóa thứ tự từng phần (partial-ordering / order encoding) sang bài toán BCP. Trong dự án này, chúng tôi thực hiện một nghiên cứu thực nghiệm chuyên sâu về các phương pháp mã hóa SAT cho BCP trên bộ dữ liệu chuẩn gồm 33 đồ thị hình học (\texttt{GEOM}) do Michael Trick giới thiệu~\cite{Trick2002COLOR}. Các đóng góp chính của chúng tôi bao gồm:
 \begin{enumerate}
     \item Cài đặt phương pháp mã hóa SAT dựa trên phép gán cổ điển (\texttt{ASS-S-B}) và đánh giá có hệ thống 5 phương pháp mã hóa lực lượng Nhiều-nhất-một (AMO): Pairwise, Sequential Counter \cite{Sinz2005Card}, Binary, Commander \cite{Klieber2007Commander} và 2D Product \cite{Chen2010Product}.
     \item Cài đặt các phương pháp mã hóa SAT dựa trên thứ tự từng phần (\texttt{POP-S-B} và biến thể lai \texttt{POPH-S-B}), đồng thời so sánh thuật toán tìm kiếm tuyến tính giảm dần dưới cả hai chiến lược \emph{Multi-shot SAT} và \emph{Incremental SAT}.
     \item Đối sánh các phương pháp SAT với các phương pháp giải chính xác cơ sở bằng Quy hoạch Tuyến tính Nguyên (\texttt{ASS-I-B}, \texttt{POP-I-B}, \texttt{POPH-I-B} trên Gurobi và CPLEX MIP) và Lập trình Ràng buộc (OR-Tools CP-SAT và CPLEX CP Optimizer) trên toàn bộ 33 đồ thị \texttt{GEOM}.
 \end{enumerate}
 
-\section{Cơ sở Lý thuyết và Phát biểu Bài toán (Preliminaries and Problem Definition)}
+Phần còn lại của báo cáo được tổ chức như sau. Mục~2 trình bày định nghĩa hình thức bài toán BCP, cặp cận ban đầu $L(G)$, $H(G)$ và cấu trúc bộ dữ liệu \texttt{GEOM}. Mục~3 trình bày chi tiết các phương pháp mã hóa SAT (\texttt{ASS-S-B} với 5 biến thể AMO, \texttt{POP-S-B} và \texttt{POPH-S-B}) cùng hai chiến lược tìm kiếm tuyến tính giảm dần Multi-shot và Incremental SAT. Mục~4 mô tả các mô hình giải chính xác cơ sở ILP và CP, Mục~5 báo cáo kết quả đánh giá thực nghiệm trên cả 22 cấu hình trong giới hạn 120\,s, và Mục~6 tổng kết báo cáo cùng các hạn chế và hướng phát triển.
+
+\section{Cơ sở Lý thuyết và Phát biểu Bài toán}
 % [Thành viên 1 phụ trách: Định nghĩa BCP, cận trên tham lam H(G)]
 Cho $G = (V, E)$ là một đồ thị đơn vô hướng với tập đỉnh $V = V(G)$ ($n = |V|$), tập cạnh $E = E(G)$ ($m = |E|$), và hàm khoảng cách cạnh $d: E \to \mathbb{N}^+$. Ta ký hiệu trọng số cạnh trung bình của $G$ là $\bar{d} = \frac{1}{|E|} \sum_{e \in E} d(e)$. Lưu ý rằng trong các file dữ liệu chuẩn DIMACS \texttt{GEOM}, các cạnh khuyên (self-loops) dạng $e = \{u, u\}$ quy định số lượng màu yêu cầu tại đỉnh cho Bài toán Đa tô màu Băng thông (BMCP); theo đúng quy ước của Faber và cộng sự \cite{Faber2024SAT} cùng Dias và cộng sự \cite{Dias2021BMCP}, các cạnh khuyên này được lược bỏ trong bài toán BCP chuẩn.
 
@@ -216,39 +226,43 @@ Bởi vì việc thêm các mệnh đề đơn vĩnh viễn làm thu hẹp đơn
 Cho $H = H(G)$ là cận trên tham lam ban đầu. Ba mô hình ILP được cài đặt và khởi tạo nóng (warm-start) bằng phép tô màu tham lam DSatur:
 
 \paragraph{1. Mô hình Gán màu (\texttt{ASS-I-B}).}
-Sử dụng biến nhị phân $x_{v, i} \in \{0, 1\}$ ($x_{v, i} = 1 \iff c(v) = i$) và biến liên tục $z \in [0, H]$ biểu diễn span lớn nhất:
-\begin{align}
-    \min \quad & z \tag{3a} \\
-    \text{s.t.} \quad & \sum_{i=1}^{H} x_{v, i} = 1 && \forall v \in V, \tag{3b} \\
-    & z \ge i \cdot x_{v, i} && \forall v \in V, \forall i \in \{1, \dots, H\}, \tag{3c} \\
-    & x_{u, i} + x_{v, j} \le 1 && \forall e = \{u, v\} \in E, \forall i, j \in \{1, \dots, H\} : |i - j| < d(e). \tag{3d}
-\end{align}
+Sử dụng biến nhị phân $x_{v, i} \in \{0, 1\}$ ($x_{v, i} = 1 \iff c(v) = i$) và biến liên tục $z_{\max} \in [0, H]$ biểu diễn span lớn nhất:
+\begin{align*}
+    \min \quad & z_{\max} \\
+    \text{s.t.} \quad & \sum_{i=1}^{H} x_{v, i} = 1 && \forall v \in V, \tag{3a} \\
+    & x_{u, i} + x_{v, j} \le 1 && \forall e = \{u, v\} \in E,\; \forall i, j \in \{1, \dots, H\} : |i - j| < d(e), \tag{3b} \\
+    & z_{\max} \ge i \cdot x_{v, i} && \forall v \in V,\; \forall i \in \{1, \dots, H\}, \tag{3c} \\
+    & x_{v, i} \in \{0, 1\},\; z_{\max} \in [0, H] && \forall v \in V,\; \forall i \in \{1, \dots, H\}. \tag{3d}
+\end{align*}
 
 \paragraph{2. Mô hình Thứ tự từng phần (\texttt{POP-I-B}).}
-Sử dụng biến nhị phân thứ tự $y_{v, i} \in \{0, 1\}$ ($y_{v, i} = 1 \iff c(v) > i$) cùng biến chỉ thị span toàn cục $y_{q, i} \in \{0, 1\}$ ($y_{q, i} = 1 \iff z_{\max} > i$), với quy ước biên $y_{v, H} = y_{q, H} = 0$, $y_{w, j} \equiv 1$ khi $j < 1$ và $y_{w, j} \equiv 0$ khi $j > H$:
-\begin{align}
-    \min \quad & 1 + \sum_{i=1}^{H} y_{q, i} \tag{4a} \\
-    \text{s.t.} \quad & y_{v, i} \ge y_{v, i+1}, \quad y_{q, i} \ge y_{q, i+1}, \quad y_{q, i} \ge y_{v, i} && \forall v \in V, \forall i \in \{1, \dots, H-1\}, \tag{4b} \\
-    & (y_{u, i-1} - y_{u, i}) + (y_{v, i - d(e)} - y_{v, i + d(e) - 1}) \le 1 && \forall e = \{u, v\} \in E, \forall i \in \{1, \dots, H\}. \tag{17}
-\end{align}
+Sử dụng biến nhị phân thứ tự $y_{v, i} \in \{0, 1\}$ ($y_{v, i} = 1 \iff c(v) > i$) cùng biến chỉ thị span toàn cục $y_{q, i} \in \{0, 1\}$ ($y_{q, i} = 1 \iff z_{\max} > i$), với quy ước biên $y_{w, j} \equiv 1$ khi $j < 1$ và $y_{w, j} \equiv 0$ khi $j > H$:
+\begin{align*}
+    \min \quad & 1 + \sum_{i=1}^{H} y_{q, i} \\
+    \text{s.t.} \quad & y_{v, H} = y_{q, H} = 0 && \forall v \in V, \tag{4a} \\
+    & y_{v, i} \ge y_{v, i+1}, \quad y_{q, i} \ge y_{q, i+1} && \forall v \in V,\; \forall i \in \{1, \dots, H-1\}, \tag{4b} \\
+    & y_{q, i} \ge y_{v, i} && \forall v \in V,\; \forall i \in \{1, \dots, H-1\}, \tag{4e} \\
+    & (y_{u, i-1} - y_{u, i}) + (y_{v, i - d(e)} - y_{v, i + d(e) - 1}) \le 1 && \forall e = \{u, v\} \in E,\; \forall i \in \{1, \dots, H\}, \tag{17} \\
+    & y_{v, i}, y_{q, i} \in \{0, 1\} && \forall v \in V,\; \forall i \in \{1, \dots, H\}. \tag{4f}
+\end{align*}
 
 \paragraph{3. Mô hình Thứ tự từng phần Lai (\texttt{POPH-I-B}).}
-Kết hợp cả hai bộ biến $x_{v, i}$ và $y_{v, i}$ thông qua đẳng thức nối $x_{v, 1} = 1 - y_{v, 1}$ và $x_{v, i} = y_{v, i-1} - y_{v, i}$ ($\forall i \in \{2, \dots, H\}$), qua đó viết gọn ràng buộc khoảng cách cạnh~(17) thành:
-\begin{equation}
-    x_{u, i} + y_{v, i - d(e)} - y_{v, i + d(e) - 1} \le 1 \quad \forall e = \{u, v\} \in E, \forall i \in \{1, \dots, H\}. \tag{18}
-\end{equation}
+Kết hợp cả hai bộ biến $x_{v, i} \in \{0, 1\}$ và $y_{v, i} \in \{0, 1\}$ thông qua đẳng thức nối $x_{v, 1} = 1 - y_{v, 1}$ và $x_{v, i} = y_{v, i-1} - y_{v, i}$ ($\forall i \in \{2, \dots, H\}$), qua đó viết gọn ràng buộc khoảng cách cạnh~(17) thành:
+\begin{equation*}
+    x_{u, i} + y_{v, i - d(e)} - y_{v, i + d(e) - 1} \le 1 \quad \forall e = \{u, v\} \in E,\; \forall i \in \{1, \dots, H\}. \tag{18}
+\end{equation*}
 
 \subsection{Mô hình Lập trình Ràng buộc (CP / CP-SAT)}
 Khác với SAT và ILP phải nhị phân hóa miền màu, mô hình Lập trình Ràng buộc khai báo trực tiếp một biến nguyên $c(v) \in \{1, \dots, H(G)\}$ cho mỗi đỉnh $v \in V$ và biến mục tiêu $z_{\max} \in \{1, \dots, H(G)\}$:
-\begin{equation}
+\begin{equation*}
     \min \; z_{\max} \quad \text{s.t.} \quad |c(u) - c(v)| \ge d(u, v) \;\; \forall \{u, v\} \in E, \quad 1 \le c(v) \le z_{\max} \le H(G) \;\; \forall v \in V.
-\end{equation}
+\end{equation*}
 Mô hình này được thực thi trên \texttt{OR-Tools CP-SAT} (sử dụng ràng buộc giá trị tuyệt đối \texttt{AddAbsEquality}) và \texttt{IBM ILOG CPLEX CP Optimizer} (thông qua \texttt{DOcplex CP}).
 
 \section{Đánh giá Thực nghiệm trên 33 Đồ thị GEOM}
 
-\subsection{Thiết lập Thực nghiệm (Experimental Setup)}
-Toàn bộ các thực nghiệm được thực thi trên đầy đủ 33 đồ thị chuẩn \texttt{GEOM} dưới cùng một giới hạn thời gian ngắt cứng (hard wall-clock timeout) đồng nhất là \textbf{120 giây (2 phút) cho mỗi đồ thị}, tạo ra 726 lượt chạy thực nghiệm trên 22 cấu hình bộ giải (10 biến thể \texttt{ASS-S-B}, 4 biến thể \texttt{POP-S-B}/\texttt{POPH-S-B}, 6 cấu hình ILP trên Gurobi và CPLEX MIP, cùng 2 bộ giải CP trên OR-Tools CP-SAT và CPLEX CP Optimizer) được lưu trong ba tệp nhật ký chuẩn hóa tại \texttt{results/raw\_logs/} (\texttt{benchmark\_ass.csv}, \texttt{benchmark\_pop.csv} và \texttt{benchmark\_baselines.csv}). Tất cả các mã hóa SAT được giải đơn luồng bằng \texttt{CaDiCaL} (\texttt{cadical153} qua PySAT~\cite{Ignatiev2018PySAT,Biere2024CaDiCaL}) bên trong tiến trình con cô lập có truyền dữ liệu qua đường ống liên tiến trình để đảm bảo ngắt cứng chính xác các lời gọi C++ SAT khi hết giờ trong khi vẫn bảo toàn nghiệm hợp lệ tốt nhất $(LB, UB)$ tìm được trước thời điểm dừng. Đối với các mô hình cơ sở chính xác, \texttt{OR-Tools CP-SAT}~\cite{ORTools2024} được cấu hình với 8 luồng tìm kiếm (workers), trong khi \texttt{Gurobi Optimizer}~\cite{Gurobi2025} và \texttt{IBM ILOG CPLEX Optimization Studio} (cả MIP và CP Optimizer)~\cite{CPLEX2022} được chạy bằng \textbf{Giấy phép Học thuật (Academic Licenses)} chính thức, không bị giới hạn số lượng biến hay ràng buộc.
+\subsection{Thiết lập Thực nghiệm}
+Toàn bộ các thực nghiệm được thực thi trên máy trạm trang bị vi xử lý AMD Ryzen 7 7735HS (3.20\,GHz), 16.0\,GB RAM (6400\,MT/s), chạy hệ điều hành Windows 11 64-bit. Tất cả các cấu hình bộ giải được đánh giá trên đầy đủ 33 đồ thị chuẩn \texttt{GEOM} dưới cùng một giới hạn thời gian ngắt cứng (hard wall-clock timeout) đồng nhất là \textbf{120 giây (2 phút) cho mỗi đồ thị}, tạo ra 726 lượt chạy thực nghiệm trên 22 cấu hình bộ giải (10 biến thể \texttt{ASS-S-B}, 4 biến thể \texttt{POP-S-B}/\texttt{POPH-S-B}, 6 cấu hình ILP trên Gurobi và CPLEX MIP, cùng 2 bộ giải CP trên OR-Tools CP-SAT và CPLEX CP Optimizer) được lưu trong ba tệp nhật ký chuẩn hóa tại \texttt{results/raw\_logs/} (\texttt{benchmark\_ass.csv}, \texttt{benchmark\_pop.csv} và \texttt{benchmark\_baselines.csv}). Tất cả các mã hóa SAT được giải đơn luồng bằng \texttt{CaDiCaL} (\texttt{cadical153} qua PySAT~\cite{Ignatiev2018PySAT,Biere2024CaDiCaL}) bên trong tiến trình con cô lập có truyền dữ liệu qua đường ống liên tiến trình để đảm bảo ngắt cứng chính xác các lời gọi C++ SAT khi hết giờ trong khi vẫn bảo toàn nghiệm hợp lệ tốt nhất $(LB, UB)$ tìm được trước thời điểm dừng. Đối với các mô hình cơ sở chính xác, \texttt{OR-Tools CP-SAT}~\cite{ORTools2024} được cấu hình với 8 luồng tìm kiếm (workers), trong khi \texttt{Gurobi Optimizer}~\cite{Gurobi2025} và \texttt{IBM ILOG CPLEX Optimization Studio} (cả MIP và CP Optimizer)~\cite{CPLEX2022} được chạy bằng \textbf{Giấy phép Học thuật (Academic Licenses)} chính thức, không bị giới hạn số lượng biến hay ràng buộc.
 
 \subsection{Đánh giá \texttt{ASS-S-B}: Tác động của các Mã hóa AMO và Chế độ Giải}
 % [Thành viên 1 phụ trách phân tích thực nghiệm ASS-S-B, 5 biến thể AMO và so sánh kích thước mã hóa]
@@ -436,7 +450,7 @@ Hình~\ref{fig:cactus_plot} trình bày biểu đồ xương rồng (cactus / su
 \label{fig:runtime_comparison}
 \end{figure}
 
-\section{Kết luận (Conclusion)}
+\section{Kết luận}
 Trong nghiên cứu này, chúng tôi đã cài đặt và đánh giá toàn diện các phương pháp mã hóa SAT cho Bài toán Tô màu Băng thông trên 33 đồ thị chuẩn \texttt{GEOM} (726 lượt chạy, timeout 120\,s), tái hiện và mở rộng khung nghiên cứu của Faber, Jabrayilov và Mutzel \cite{Faber2024SAT}. Kết hợp các phân tích về SAT gán màu (\texttt{ASS-S-B}), SAT thứ tự từng phần (\texttt{POP-S-B}, \texttt{POPH-S-B}) và các mô hình cơ sở ILP/CP, chúng tôi rút ra bốn kết luận chính:
 \begin{enumerate}
     \item \textbf{Hiệu quả của các mã hóa AMO tuyến tính trong \texttt{ASS-S-B}:} Các phương pháp AMO tuyến tính---đặc biệt là \texttt{commander}, \texttt{product} và \texttt{seqcounter}---giúp giảm số lượng mệnh đề trung bình của \texttt{ASS-S-B} tới \textbf{33.8\%} so với mã hóa \texttt{pairwise} ngây thơ. Trong giới hạn 120\,s, cả 10 biến thể \texttt{ASS-S-B} đều đạt 21/33 tối ưu, trong đó \texttt{ASS-S-B (commander, incremental)} dẫn đầu họ với tốc độ trên 21 bài chung đạt 6.288\,s (\textbf{nhanh hơn 2.65$\times$} so với \texttt{pairwise}) và cận trên trung bình tốt nhất (47.97).
@@ -444,6 +458,9 @@ Trong nghiên cứu này, chúng tôi đã cài đặt và đánh giá toàn di�
     \item \textbf{Mô hình thuần \texttt{POP-S-B} (4-CNF) vượt trội mô hình lai \texttt{POPH-S-B} (3-CNF):} \texttt{POP-S-B} dùng ít hơn một nửa số biến và ít hơn \textbf{2.21$\times$} số mệnh đề, chứng minh tối ưu nhiều bài hơn (30/33 so với 27/33 ở chế độ Incremental) và chạy \textbf{nhanh hơn 1.36$\times$--1.82$\times$} trên 27 bài giải chung nhờ cơ chế hai literal canh gác của \texttt{CaDiCaL}.
     \item \textbf{Sức mạnh nhất quán của chiến lược Incremental SAT:} Siết chặt ngưỡng màu bằng mệnh đề đơn ($\neg y_{v, k}$ trong \texttt{POP}/\texttt{POPH} và $\neg x_{v, c}$ trong \texttt{ASS-S-B}) cắt giảm từ \textbf{18.7$\times$--25.8$\times$} chi phí sinh CNF trong Python, tăng tốc tổng thời gian giải lên \textbf{1.47$\times$--1.96$\times$} trên các bài giải chung nhờ bảo toàn kho mệnh đề xung đột học được cùng điểm hoạt động VSIDS, đồng thời cho cận trên chặt nhất trên toàn bộ bộ dữ liệu.
 \end{enumerate}
+
+\paragraph{Hạn chế và Hướng phát triển.}
+Dù \texttt{POP-S-B (incremental)} đạt khả năng mở rộng vượt trội, hai hạn chế chính vẫn tồn tại. Thứ nhất, trên 3 đồ thị dày khó nhất---\texttt{GEOM100a}, \texttt{GEOM110b} và \texttt{GEOM120b}---bộ giải đã tìm ra phép tô màu đạt hoặc cải thiện cận trên chuẩn ($UB = 66$, $77$ và $84$) nhưng chưa hoàn tất bước chứng minh tối ưu UNSAT trong giới hạn 120\,s. Thứ hai, chiến lược tìm kiếm tuyến tính giảm dần phải đi qua từng bước từ cận trên tham lam $H(G)$, phát sinh thêm truy vấn SAT khi $H(G)$ còn xa giá trị tối ưu $\chi_{\text{BCP}}(G)$. Hướng phát triển tiếp theo bao gồm kết hợp tìm kiếm nhị phân hoặc lũy thừa, xây dựng cận dưới ban đầu chặt hơn (ví dụ qua clique có trọng số), và bổ sung ràng buộc phá vỡ đối xứng hợp lệ (như đối xứng đảo màu $c(v) \mapsto k + 1 - c(v)$ trên một đỉnh bậc cao) để cắt tỉa không gian UNSAT.
 
 \section*{Khai báo các Module Tham khảo, Thư viện Bên thứ ba và Giấy phép Phần mềm}
 Toàn bộ các bộ mã hóa SAT cốt lõi (\texttt{ASS-S-B} với 5 phương pháp mã hóa At-Most-One viết tường minh, \texttt{POP-S-B} và \texttt{POPH-S-B}), các bộ điều khiển tìm kiếm tuyến tính giảm dần (Multi-shot và Incremental SAT), các bộ dựng mô hình ILP/CP, kiểm tra nghiệm độc lập, kịch bản chạy thực nghiệm tự động và vẽ biểu đồ đều do nhóm trực tiếp xây dựng. Nhằm đảm bảo tính minh bạch học thuật và khả năng tái lập thực nghiệm, Bảng~\ref{tab:external_references} khai báo chi tiết toàn bộ các module có tham khảo nguồn ngoài, bộ dữ liệu chuẩn, thư viện mã nguồn mở và giấy phép phần mềm thương mại được sử dụng trong dự án.
@@ -474,6 +491,28 @@ Toàn bộ các bộ mã hóa SAT cốt lõi (\texttt{ASS-S-B} với 5 phương 
 \end{table}
 
 \textbf{Ghi chú về Chứng chỉ Phần mềm Thương mại.} Toàn bộ các thực nghiệm sử dụng \texttt{Gurobi Optimizer} và \texttt{IBM ILOG CPLEX Optimization Studio} (bao gồm cả \texttt{CPLEX MIP} và \texttt{CPLEX CP Optimizer}) đều được nhóm thực thi hợp lệ thông qua \emph{Giấy phép Học thuật (Academic Licenses)} dành cho nghiên cứu và học tập tại trường đại học. Việc sử dụng chứng chỉ học thuật cho phép đánh giá đầy đủ toàn bộ các đồ thị \texttt{GEOM} kích thước lớn (lên tới $|V| = 120$, $|E| = 1{,}491$ và hơn $1.7 \times 10^6$ ràng buộc) mà không bị giới hạn kích thước mô hình như các phiên bản miễn phí (Community Edition).
+
+\section*{Phân công Nhiệm vụ và Đóng góp của các Thành viên}
+\textbf{Trần Đức Diễn:} Quản trị dự án, Lập kế hoạch và phân công, Phương pháp luận, Phần mềm (khung dự án dùng chung, \texttt{ASS-S-B} với 5 mã hóa AMO, kịch bản chạy benchmark), Kiểm định, Thực nghiệm (toàn bộ 726 lượt chạy 120\,s). \textbf{Đỗ Xuân Bằng:} Phương pháp luận, Phần mềm (\texttt{POP-S-B}, \texttt{POPH-S-B}, bộ giải Multi-shot và Incremental SAT), Tinh chỉnh biểu đồ, Thiết kế slide thuyết trình. \textbf{Tô Đức Anh:} Phương pháp luận, Phần mềm (các mô hình giải chính xác cơ sở ILP và CP trên Gurobi, CPLEX và OR-Tools), Trực quan hóa dữ liệu (\texttt{cnsplots}). Bảng~\ref{tab:task_allocation} tổng hợp chi tiết nhiệm vụ của từng thành viên.
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Phân công trách nhiệm và nhiệm vụ kỹ thuật giữa ba thành viên trong nhóm.}
+\label{tab:task_allocation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{9.0cm}}
+\toprule
+\textbf{Thành viên} & \textbf{Vai trò} & \textbf{Nhiệm vụ và Sản phẩm Phụ trách} \\
+\midrule
+\textbf{Trần Đức Diễn} & Thành viên 1\newline (Trưởng nhóm) & Lập kế hoạch và điều phối nhóm; thiết kế khuôn mẫu mã nguồn và các module dùng chung (\texttt{src/common/}: đọc dữ liệu \texttt{GEOM}, cận trên tham lam DSatur $H(G)$, cận dưới $L(G)$, kiểm định nghiệm độc lập); cài đặt và tối ưu \texttt{ASS-S-B} cùng 5 mã hóa AMO tường minh (\texttt{src/sat\_pairwise/}); hoàn thiện kịch bản benchmark (\texttt{scripts/run\_benchmark.py}) và thực thi toàn bộ 726 lượt chạy (120\,s). \\
+\addlinespace
+\textbf{Đỗ Xuân Bằng} & Thành viên 2 & Cài đặt các phương pháp mã hóa SAT thứ tự từng phần \texttt{POP-S-B} và biến thể lai \texttt{POPH-S-B} (\texttt{src/sat\_order/}); xây dựng bộ điều khiển tìm kiếm tuyến tính giảm dần cho Multi-shot và Incremental SAT (siết mệnh đề đơn $\neg y_{v, k}$); tinh chỉnh biểu đồ và thiết kế toàn bộ bộ slide thuyết trình (25 trang). \\
+\addlinespace
+\textbf{Tô Đức Anh} & Thành viên 3 & Cài đặt các mô hình giải chính xác cơ sở (\texttt{src/exact\_baselines/}): 6 cấu hình ILP (\texttt{ASS-I-B}, \texttt{POP-I-B}, \texttt{POPH-I-B} trên Gurobi và IBM CPLEX MIP) cùng 2 mô hình CP (OR-Tools CP-SAT và IBM CPLEX CP Optimizer); xây dựng kịch bản vẽ biểu đồ chuẩn công bố bằng \texttt{cnsplots} (\texttt{scripts/plot\_cnsplots.py}, \texttt{results/figures/}). \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
 
 \section*{Tính sẵn có của Dữ liệu và Mã nguồn (Data Availability)}
 Toàn bộ mã nguồn, bộ dữ liệu chuẩn (\texttt{GEOM}), nhật ký thực nghiệm và kịch bản vẽ biểu đồ đều được công bố công khai tại: \url{https://github.com/dxbang1383/BCP}.

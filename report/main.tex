@@ -18,13 +18,13 @@
 \def\textpagefraction{.001}
 
 \shorttitle{SAT Encodings for the Bandwidth Coloring Problem on GEOM Instances}
-\shortauthors{Do Xuan Bang, To Duc Anh, Tran Duc Dien}
+\shortauthors{Tran Duc Dien, Do Xuan Bang, To Duc Anh}
 
 \title [mode = title]{SAT Encodings for the Bandwidth Coloring Problem}
 
+\author[1]{Tran Duc Dien}
 \author[1]{Do Xuan Bang}
 \author[1]{To Duc Anh}
-\author[1]{Tran Duc Dien}
 \affiliation[1]{organization={Faculty of Information Technology, VNU University of Engineering and Technology},
     addressline={144 Xuan Thuy, Cau Giay Ward},
     city={Hanoi},
@@ -32,7 +32,7 @@
     country={Vietnam}}
 
 \begin{abstract}
-In this report, we study and evaluate Boolean Satisfiability (SAT) encodings for the Bandwidth Coloring Problem (BCP) on the benchmark suite of 33 geometric graphs (\texttt{GEOM}). Specifically, we implement and compare the assignment-based / pairwise encoding (\texttt{ASS-S-B}) equipped with various At-Most-One (AMO) cardinality constraints (Pairwise, Sequential Counter, Binary, Commander, and Product via PySAT) against the partial-ordering / order encodings (\texttt{POP-S-B} and \texttt{POPH-S-B}) proposed by Faber, Jabrayilov, and Mutzel (SAT 2024). Both multi-shot SAT and incremental SAT solving strategies are investigated and benchmarked against exact Integer Linear Programming (Gurobi, CPLEX MIP) and Constraint Programming (CPLEX CP, OR-Tools CP-SAT) formulations.
+In this report, we study and evaluate Boolean Satisfiability (SAT) encodings for the Bandwidth Coloring Problem (BCP) on the benchmark suite of 33 geometric graphs (\texttt{GEOM}). Specifically, we implement and compare the assignment-based / pairwise encoding (\texttt{ASS-S-B}) equipped with five At-Most-One (AMO) cardinality constraints (Pairwise, Sequential Counter, Binary, Commander, and Product) against the partial-ordering / order encodings (\texttt{POP-S-B} and \texttt{POPH-S-B}) proposed by Faber, Jabrayilov, and Mutzel (SAT 2024), solved with \texttt{CaDiCaL} via PySAT. Both multi-shot SAT and incremental SAT solving strategies are investigated and benchmarked against exact Integer Linear Programming (Gurobi, CPLEX MIP) and Constraint Programming (CPLEX CP, OR-Tools CP-SAT) formulations.
 \end{abstract}
 
 \begin{keywords}
@@ -454,6 +454,58 @@ In this study, we implemented and evaluated SAT encodings for the Bandwidth Colo
 
 \paragraph{Limitations and Future Work.}
 Despite the strong scalability of \texttt{POP-S-B (incremental)}, two main limitations remain. First, on the three hardest dense instances---\texttt{GEOM100a}, \texttt{GEOM110b}, and \texttt{GEOM120b}---the solver discovers optimal or improved colorings ($UB = 66$, $77$, and $84$, respectively) but cannot complete the final UNSAT optimality proof within the 120\,s budget. Second, descending linear search decrements the candidate bound step by step from the greedy upper bound $H(G)$, which incurs extra SAT calls whenever $H(G)$ lies far above the true optimum $\chi_{\text{BCP}}(G)$. Promising directions for future work include replacing pure linear search with binary or exponential-backoff search strategies, computing tighter initial lower bounds (e.g., via weighted clique or shortest-path relaxations), and incorporating sound symmetry-breaking constraints (such as color-reversal symmetry $c(v) \mapsto k + 1 - c(v)$ on a selected high-degree vertex) to prune redundant UNSAT subtrees.
+
+\section*{Referenced Modules, Third-Party Libraries, and Software Licenses}
+All core SAT encodings (\texttt{ASS-S-B} with five explicit At-Most-One encodings, \texttt{POP-S-B}, and \texttt{POPH-S-B}), descending linear search controllers (Multi-shot and Incremental SAT), exact ILP/CP model builders, solution validation, benchmark automation, and plotting scripts were implemented by our team. To maintain full academic transparency and reproducibility, Table~\ref{tab:external_references} explicitly declares all modules, algorithms, datasets, third-party solver backends, and commercial software licenses referenced or utilized in this study.
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Declaration of referenced implementations, external datasets, third-party libraries, and software licenses used in our project.}
+\label{tab:external_references}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{7.7cm}}
+\toprule
+\textbf{Project Module / File} & \textbf{External Source / Library} & \textbf{Scope of Reference and Usage} \\
+\midrule
+\texttt{src/common/bounds.py}\newline (\texttt{greedy\_dsatur\_bcp}) & Official repository of Faber et al.~\cite{Faber2024SAT} (\texttt{popsatgcpbcp}) & Adapted directly from \texttt{DSaturBandwidth} in \texttt{Heuristiken.py} to reproduce the exact initial greedy upper bounds $H(G)$ reported in the reference paper. \\
+\addlinespace
+\texttt{src/common/}\newline \texttt{graph\_loader.py}\newline \& \texttt{data/GEOM/} & Michael Trick~\cite{Trick2002COLOR}; Faber et al.~\cite{Faber2024SAT} & All 33 DIMACS \texttt{.col} \texttt{GEOM} graphs; self-loop omission logic matching \texttt{Utility.py} of \texttt{popsatgcpbcp}; reference optimal bounds (\texttt{TABLE5\_OPTIMAL}) transcribed from Table~5 of~\cite{Faber2024SAT}. \\
+\addlinespace
+\texttt{src/sat\_pairwise/}\newline \& \texttt{src/sat\_order/} & \texttt{PySAT}~\cite{Ignatiev2018PySAT}; \texttt{CaDiCaL 1.5.3}~\cite{Biere2024CaDiCaL} & Formulations derived from~\cite{Faber2024SAT,Sinz2005Card,Klieber2007Commander,Chen2010Product} and coded explicitly by our team; uses \texttt{PySAT} (\texttt{CNF}, \texttt{IDPool}, \texttt{Solver}) to invoke \texttt{CaDiCaL}, with \texttt{CardEnc} supported as an optional fallback for extra AMO types. \\
+\addlinespace
+\texttt{src/exact\_baselines/}\newline \texttt{ilp\_solvers.py} & \texttt{Gurobi} (\texttt{gurobipy})~\cite{Gurobi2025}; \texttt{IBM ILOG CPLEX} (\texttt{cplex})~\cite{CPLEX2022} & ILP models (\texttt{ASS-I-B}, \texttt{POP-I-B}, \texttt{POPH-I-B}) implemented from~\cite{Faber2024SAT,Dias2021BMCP} and executed via \texttt{Gurobi} and \texttt{CPLEX MIP} backends under official \textbf{Academic Licenses}. \\
+\addlinespace
+\texttt{src/exact\_baselines/}\newline \texttt{cp\_solvers.py} & \texttt{OR-Tools CP-SAT}~\cite{ORTools2024}; \texttt{DOcplex CP}~\cite{CPLEX2022} & Direct integer CP model~\cite{Dias2021BMCP,Faber2024SAT} executed on open-source \texttt{Google OR-Tools} (Apache 2.0) and \texttt{IBM CPLEX CP Optimizer} under an \textbf{IBM Academic Initiative License}. \\
+\addlinespace
+\texttt{scripts/}\newline \texttt{plot\_cnsplots.py}\newline \& \texttt{report/} & \texttt{cnsplots}, \texttt{matplotlib}, \texttt{pandas}; Elsevier \texttt{cas-sc.cls} & Publication styling via \texttt{cnsplots} (\url{https://cnsplots.farid.one/latest/}); report formatted using the official Elsevier single-column \texttt{cas-sc} LaTeX class. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\textbf{Commercial Solver Licensing Note.} All experiments involving \texttt{Gurobi Optimizer} and \texttt{IBM ILOG CPLEX Optimization Studio} (both \texttt{CPLEX MIP} and \texttt{CPLEX CP Optimizer}) were conducted legitimately using registered \emph{Academic Licenses} provided for university research and coursework. This ensured that all large-scale \texttt{GEOM} formulations (up to $|V| = 120$, $|E| = 1{,}491$, and over $1.7 \times 10^6$ constraints) were evaluated at full scale without Community Edition model-size restrictions.
+
+\section*{CRediT Authorship Contribution Statement}
+\textbf{Tran Duc Dien:} Project administration, Conceptualization, Methodology, Software (shared framework, \texttt{ASS-S-B} with five AMO encodings, benchmark runner), Validation, Investigation (full 120\,s experimental execution). \textbf{Do Xuan Bang:} Methodology, Software (\texttt{POP-S-B}, \texttt{POPH-S-B}, Multi-shot and Incremental SAT controllers), Visualization refinement, Presentation slides. \textbf{To Duc Anh:} Methodology, Software (exact ILP and CP baseline models on Gurobi, CPLEX, and OR-Tools), Visualization (\texttt{cnsplots} plotting pipeline). Table~\ref{tab:task_allocation} details the division of responsibilities across the three team members.
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Division of responsibilities and technical tasks among the three team members.}
+\label{tab:task_allocation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{9.0cm}}
+\toprule
+\textbf{Team Member} & \textbf{Role} & \textbf{Assigned Responsibilities and Deliverables} \\
+\midrule
+\textbf{Tran Duc Dien} & Member 1\newline (Team Leader) & Project planning and task coordination; repository framework design and shared core modules (\texttt{src/common/}: DIMACS \texttt{GEOM} loader, DSatur greedy bound $H(G)$, lower bound $L(G)$, independent solution validator); implementation and optimization of \texttt{ASS-S-B} with five explicit AMO encodings (\texttt{src/sat\_pairwise/}); benchmark automation (\texttt{scripts/run\_benchmark.py}) and execution of all 726 benchmark runs (120\,s timeout). \\
+\addlinespace
+\textbf{Do Xuan Bang} & Member 2 & Implementation of partial-ordering SAT encodings \texttt{POP-S-B} and hybrid \texttt{POPH-S-B} (\texttt{src/sat\_order/}); descending linear search controllers for Multi-shot and Incremental SAT solving (unit-clause tightening $\neg y_{v, k}$); figure refinement and full presentation slide deck design (25 slides). \\
+\addlinespace
+\textbf{To Duc Anh} & Member 3 & Implementation of exact baseline solvers (\texttt{src/exact\_baselines/}): six ILP formulations (\texttt{ASS-I-B}, \texttt{POP-I-B}, \texttt{POPH-I-B} on Gurobi and IBM CPLEX MIP) and two CP formulations (OR-Tools CP-SAT and IBM CPLEX CP Optimizer); publication-quality plotting pipeline using \texttt{cnsplots} (\texttt{scripts/plot\_cnsplots.py}, \texttt{results/figures/}). \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
 
 \section*{Data Availability}
 All source code, benchmark instances (\texttt{GEOM}), experimental logs, and plotting scripts are publicly available at: \url{https://github.com/dxbang1383/BCP}.

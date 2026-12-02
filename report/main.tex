@@ -198,7 +198,7 @@ Because a SAT solver only decides whether a graph $G$ admits a valid bandwidth c
 Within this descending linear search framework, we implement and compare two distinct SAT solving strategies using the CDCL solver \texttt{CaDiCaL} (\texttt{cadical153} in PySAT):
 
 \paragraph{1. Multi-shot SAT (Non-incremental Solving).}
-In the multi-shot strategy, each decision query for a candidate bound $k$ is treated as a completely independent SAT problem. At every step $k$, the CNF formula $\varphi(G, k)$ is generated from scratch using only variables indexed in $\{1, \dots, k\}$, a fresh SAT solver instance is initialized, and the previous solver instance is discarded after `solve()` returns. While multi-shot solving ensures that the formula size at step $k$ is strictly tailored to $k$ colors, it incurs repeated encoding overhead and discards all solver state accumulated during previous SAT queries.
+In the multi-shot strategy, each decision query for a candidate bound $k$ is treated as a completely independent SAT problem. At every step $k$, the CNF formula $\varphi(G, k)$ is generated from scratch using only variables indexed in $\{1, \dots, k\}$, a fresh SAT solver instance is initialized, and the previous solver instance is discarded after \texttt{solve()} returns. While multi-shot solving ensures that the formula size at step $k$ is strictly tailored to $k$ colors, it incurs repeated encoding overhead and discards all solver state accumulated during previous SAT queries.
 
 \paragraph{2. Incremental SAT (Stateful Solving via Unit Clause Tightening).}
 A key structural property of both the assignment and partial-ordering encodings is that the CNF formula for $k - 1$ colors can be obtained from the formula for $k$ colors simply by forbidding color $k$ at every vertex, without removing any existing clauses. In our incremental strategy:
@@ -248,7 +248,7 @@ This model is executed on \texttt{OR-Tools CP-SAT} (via \texttt{AddAbsEquality})
 \section{Experimental Evaluation on 33 GEOM Instances}
 
 \subsection{Experimental Setup}
-All experiments were executed across the complete suite of 33 \texttt{GEOM} instances under a uniform hard wall-clock timeout of \textbf{120 seconds (2 minutes) per instance}, yielding 726 benchmark runs across 22 solver configurations (10 \texttt{ASS-S-B} variants, 4 \texttt{POP-S-B}/\texttt{POPH-S-B} variants, 6 ILP configurations on Gurobi and CPLEX MIP, and 2 CP solvers on OR-Tools CP-SAT and CPLEX CP Optimizer) stored in three standardized log files under \texttt{results/raw\_logs/} (\texttt{benchmark\_ass.csv}, \texttt{benchmark\_pop.csv}, and \texttt{benchmark\_baselines.csv}). All SAT encodings were solved using \texttt{CaDiCaL} (\texttt{cadical153} via PySAT) inside an isolated child process with inter-process pipe streaming so that hard timeouts preempt native C++ SAT calls accurately while preserving the best validated coloring $(LB, UB)$ found prior to termination.
+All experiments were executed across the complete suite of 33 \texttt{GEOM} instances under a uniform hard wall-clock timeout of \textbf{120 seconds (2 minutes) per instance}, yielding 726 benchmark runs across 22 solver configurations (10 \texttt{ASS-S-B} variants, 4 \texttt{POP-S-B}/\texttt{POPH-S-B} variants, 6 ILP configurations on Gurobi and CPLEX MIP, and 2 CP solvers on OR-Tools CP-SAT and CPLEX CP Optimizer) stored in three standardized log files under \texttt{results/raw\_logs/} (\texttt{benchmark\_ass.csv}, \texttt{benchmark\_pop.csv}, and \texttt{benchmark\_baselines.csv}). All SAT encodings were solved single-threadedly using \texttt{CaDiCaL} (\texttt{cadical153} via PySAT~\cite{Ignatiev2018PySAT,Biere2024CaDiCaL}) inside an isolated child process with inter-process pipe streaming so that hard timeouts preempt native C++ SAT calls accurately while preserving the best validated coloring $(LB, UB)$ found prior to termination. For exact baselines, \texttt{OR-Tools CP-SAT}~\cite{ORTools2024} was configured with 8 search workers, while \texttt{Gurobi Optimizer}~\cite{Gurobi2025} and \texttt{IBM ILOG CPLEX Optimization Studio} (both MIP and CP Optimizer)~\cite{CPLEX2022} were executed under official \textbf{Academic Licenses} without variable or constraint size limitations.
 
 \subsection{Evaluation of \texttt{ASS-S-B}: Impact of AMO Encodings and Solving Modes}
 % [Thành viên 1 phụ trách phân tích thực nghiệm ASS-S-B, 5 biến thể AMO và so sánh kích thước mã hóa]
@@ -444,6 +444,36 @@ In this study, we implemented and evaluated SAT encodings for the Bandwidth Colo
     \item \textbf{Pure \texttt{POP-S-B} (4-CNF) Outperforms Hybrid \texttt{POPH-S-B} (3-CNF):} \texttt{POP-S-B} uses half as many variables and \textbf{2.21$\times$ fewer clauses}, proving more optima (30/33 vs.\ 27/33 in incremental mode) and running \textbf{1.36$\times$--1.82$\times$ faster} on the 27 commonly solved instances thanks to \texttt{CaDiCaL}'s two-watched-literal propagation.
     \item \textbf{Consistent Advantage of Incremental SAT Solving:} Unit-clause color tightening ($\neg y_{v, k}$ in \texttt{POP}/\texttt{POPH} and $\neg x_{v, c}$ in \texttt{ASS-S-B}) cuts Python CNF encoding overhead by \textbf{18.7$\times$--25.8$\times$}, accelerates total runtime by \textbf{1.47$\times$--1.96$\times$} on commonly solved instances via learned-clause and VSIDS preservation, and yields the tightest upper bounds across the entire benchmark suite.
 \end{enumerate}
+
+\section*{Referenced Modules, Third-Party Libraries, and Software Licenses}
+All core SAT encodings (\texttt{ASS-S-B} with five explicit At-Most-One encodings, \texttt{POP-S-B}, and \texttt{POPH-S-B}), descending linear search controllers (Multi-shot and Incremental SAT), exact ILP/CP model builders, solution validation, benchmark automation, and plotting scripts were implemented by our team. To maintain full academic transparency and reproducibility, Table~\ref{tab:external_references} explicitly declares all modules, algorithms, datasets, third-party solver backends, and commercial software licenses referenced or utilized in this study.
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Declaration of referenced implementations, external datasets, third-party libraries, and software licenses used in our project.}
+\label{tab:external_references}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{7.7cm}}
+\toprule
+\textbf{Project Module / File} & \textbf{External Source / Library} & \textbf{Scope of Reference and Usage} \\
+\midrule
+\texttt{src/common/bounds.py}\newline (\texttt{greedy\_dsatur\_bcp}) & Official repository of Faber et al.~\cite{Faber2024SAT} (\texttt{popsatgcpbcp}) & Adapted directly from \texttt{DSaturBandwidth} in \texttt{Heuristiken.py} to reproduce the exact initial greedy upper bounds $H(G)$ reported in the reference paper. \\
+\addlinespace
+\texttt{src/common/}\newline \texttt{graph\_loader.py}\newline \& \texttt{data/GEOM/} & Michael Trick~\cite{Trick2002COLOR}; Faber et al.~\cite{Faber2024SAT} & All 33 DIMACS \texttt{.col} \texttt{GEOM} graphs; self-loop omission logic matching \texttt{Utility.py} of \texttt{popsatgcpbcp}; reference optimal bounds (\texttt{TABLE5\_OPTIMAL}) transcribed from Table~5 of~\cite{Faber2024SAT}. \\
+\addlinespace
+\texttt{src/sat\_pairwise/}\newline \& \texttt{src/sat\_order/} & \texttt{PySAT}~\cite{Ignatiev2018PySAT}; \texttt{CaDiCaL 1.5.3}~\cite{Biere2024CaDiCaL} & Formulations derived from~\cite{Faber2024SAT,Sinz2005Card,Klieber2007Commander,Chen2010Product} and coded explicitly by our team; uses \texttt{PySAT} (\texttt{CNF}, \texttt{IDPool}, \texttt{Solver}) to invoke \texttt{CaDiCaL}, with \texttt{CardEnc} supported as an optional fallback for extra AMO types. \\
+\addlinespace
+\texttt{src/exact\_baselines/}\newline \texttt{ilp\_solvers.py} & \texttt{Gurobi} (\texttt{gurobipy})~\cite{Gurobi2025}; \texttt{IBM ILOG CPLEX} (\texttt{cplex})~\cite{CPLEX2022} & ILP models (\texttt{ASS-I-B}, \texttt{POP-I-B}, \texttt{POPH-I-B}) implemented from~\cite{Faber2024SAT,Dias2021BMCP} and executed via \texttt{Gurobi} and \texttt{CPLEX MIP} backends under official \textbf{Academic Licenses}. \\
+\addlinespace
+\texttt{src/exact\_baselines/}\newline \texttt{cp\_solvers.py} & \texttt{OR-Tools CP-SAT}~\cite{ORTools2024}; \texttt{DOcplex CP}~\cite{CPLEX2022} & Direct integer CP model~\cite{Dias2021BMCP,Faber2024SAT} executed on open-source \texttt{Google OR-Tools} (Apache 2.0) and \texttt{IBM CPLEX CP Optimizer} under an \textbf{IBM Academic Initiative License}. \\
+\addlinespace
+\texttt{scripts/}\newline \texttt{plot\_cnsplots.py}\newline \& \texttt{report/} & \texttt{cnsplots}, \texttt{matplotlib}, \texttt{pandas}; Elsevier \texttt{cas-sc.cls} & Publication styling via \texttt{cnsplots} (\url{https://cnsplots.farid.one/latest/}); report formatted using the official Elsevier single-column \texttt{cas-sc} LaTeX class. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\textbf{Commercial Solver Licensing Note.} All experiments involving \texttt{Gurobi Optimizer} and \texttt{IBM ILOG CPLEX Optimization Studio} (both \texttt{CPLEX MIP} and \texttt{CPLEX CP Optimizer}) were conducted legitimately using registered \emph{Academic Licenses} provided for university research and coursework. This ensured that all large-scale \texttt{GEOM} formulations (up to $|V| = 120$, $|E| = 1{,}491$, and over $1.7 \times 10^6$ constraints) were evaluated at full scale without Community Edition model-size restrictions.
 
 \section*{Data Availability}
 All source code, benchmark instances (\texttt{GEOM}), experimental logs, and plotting scripts are publicly available at: \url{https://github.com/dxbang1383/BCP}.

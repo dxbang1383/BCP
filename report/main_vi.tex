@@ -248,7 +248,7 @@ Mô hình này được thực thi trên \texttt{OR-Tools CP-SAT} (sử dụng r
 \section{Đánh giá Thực nghiệm trên 33 Đồ thị GEOM}
 
 \subsection{Thiết lập Thực nghiệm (Experimental Setup)}
-Toàn bộ các thực nghiệm được thực thi trên đầy đủ 33 đồ thị chuẩn \texttt{GEOM} dưới cùng một giới hạn thời gian ngắt cứng (hard wall-clock timeout) đồng nhất là \textbf{120 giây (2 phút) cho mỗi đồ thị}, tạo ra 726 lượt chạy thực nghiệm trên 22 cấu hình bộ giải (10 biến thể \texttt{ASS-S-B}, 4 biến thể \texttt{POP-S-B}/\texttt{POPH-S-B}, 6 cấu hình ILP trên Gurobi và CPLEX MIP, cùng 2 bộ giải CP trên OR-Tools CP-SAT và CPLEX CP Optimizer) được lưu trong ba tệp nhật ký chuẩn hóa tại \texttt{results/raw\_logs/} (\texttt{benchmark\_ass.csv}, \texttt{benchmark\_pop.csv} và \texttt{benchmark\_baselines.csv}). Tất cả các mã hóa SAT được giải bằng \texttt{CaDiCaL} (\texttt{cadical153} qua PySAT) bên trong tiến trình con cô lập có truyền dữ liệu qua đường ống liên tiến trình để đảm bảo ngắt cứng chính xác các lời gọi C++ SAT khi hết giờ trong khi vẫn bảo toàn nghiệm hợp lệ tốt nhất $(LB, UB)$ tìm được trước thời điểm dừng.
+Toàn bộ các thực nghiệm được thực thi trên đầy đủ 33 đồ thị chuẩn \texttt{GEOM} dưới cùng một giới hạn thời gian ngắt cứng (hard wall-clock timeout) đồng nhất là \textbf{120 giây (2 phút) cho mỗi đồ thị}, tạo ra 726 lượt chạy thực nghiệm trên 22 cấu hình bộ giải (10 biến thể \texttt{ASS-S-B}, 4 biến thể \texttt{POP-S-B}/\texttt{POPH-S-B}, 6 cấu hình ILP trên Gurobi và CPLEX MIP, cùng 2 bộ giải CP trên OR-Tools CP-SAT và CPLEX CP Optimizer) được lưu trong ba tệp nhật ký chuẩn hóa tại \texttt{results/raw\_logs/} (\texttt{benchmark\_ass.csv}, \texttt{benchmark\_pop.csv} và \texttt{benchmark\_baselines.csv}). Tất cả các mã hóa SAT được giải đơn luồng bằng \texttt{CaDiCaL} (\texttt{cadical153} qua PySAT~\cite{Ignatiev2018PySAT,Biere2024CaDiCaL}) bên trong tiến trình con cô lập có truyền dữ liệu qua đường ống liên tiến trình để đảm bảo ngắt cứng chính xác các lời gọi C++ SAT khi hết giờ trong khi vẫn bảo toàn nghiệm hợp lệ tốt nhất $(LB, UB)$ tìm được trước thời điểm dừng. Đối với các mô hình cơ sở chính xác, \texttt{OR-Tools CP-SAT}~\cite{ORTools2024} được cấu hình với 8 luồng tìm kiếm (workers), trong khi \texttt{Gurobi Optimizer}~\cite{Gurobi2025} và \texttt{IBM ILOG CPLEX Optimization Studio} (cả MIP và CP Optimizer)~\cite{CPLEX2022} được chạy bằng \textbf{Giấy phép Học thuật (Academic Licenses)} chính thức, không bị giới hạn số lượng biến hay ràng buộc.
 
 \subsection{Đánh giá \texttt{ASS-S-B}: Tác động của các Mã hóa AMO và Chế độ Giải}
 % [Thành viên 1 phụ trách phân tích thực nghiệm ASS-S-B, 5 biến thể AMO và so sánh kích thước mã hóa]
@@ -444,6 +444,36 @@ Trong nghiên cứu này, chúng tôi đã cài đặt và đánh giá toàn di�
     \item \textbf{Mô hình thuần \texttt{POP-S-B} (4-CNF) vượt trội mô hình lai \texttt{POPH-S-B} (3-CNF):} \texttt{POP-S-B} dùng ít hơn một nửa số biến và ít hơn \textbf{2.21$\times$} số mệnh đề, chứng minh tối ưu nhiều bài hơn (30/33 so với 27/33 ở chế độ Incremental) và chạy \textbf{nhanh hơn 1.36$\times$--1.82$\times$} trên 27 bài giải chung nhờ cơ chế hai literal canh gác của \texttt{CaDiCaL}.
     \item \textbf{Sức mạnh nhất quán của chiến lược Incremental SAT:} Siết chặt ngưỡng màu bằng mệnh đề đơn ($\neg y_{v, k}$ trong \texttt{POP}/\texttt{POPH} và $\neg x_{v, c}$ trong \texttt{ASS-S-B}) cắt giảm từ \textbf{18.7$\times$--25.8$\times$} chi phí sinh CNF trong Python, tăng tốc tổng thời gian giải lên \textbf{1.47$\times$--1.96$\times$} trên các bài giải chung nhờ bảo toàn kho mệnh đề xung đột học được cùng điểm hoạt động VSIDS, đồng thời cho cận trên chặt nhất trên toàn bộ bộ dữ liệu.
 \end{enumerate}
+
+\section*{Khai báo các Module Tham khảo, Thư viện Bên thứ ba và Giấy phép Phần mềm}
+Toàn bộ các bộ mã hóa SAT cốt lõi (\texttt{ASS-S-B} với 5 phương pháp mã hóa At-Most-One viết tường minh, \texttt{POP-S-B} và \texttt{POPH-S-B}), các bộ điều khiển tìm kiếm tuyến tính giảm dần (Multi-shot và Incremental SAT), các bộ dựng mô hình ILP/CP, kiểm tra nghiệm độc lập, kịch bản chạy thực nghiệm tự động và vẽ biểu đồ đều do nhóm trực tiếp xây dựng. Nhằm đảm bảo tính minh bạch học thuật và khả năng tái lập thực nghiệm, Bảng~\ref{tab:external_references} khai báo chi tiết toàn bộ các module có tham khảo nguồn ngoài, bộ dữ liệu chuẩn, thư viện mã nguồn mở và giấy phép phần mềm thương mại được sử dụng trong dự án.
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Khai báo các module cài đặt có tham khảo nguồn ngoài, bộ dữ liệu chuẩn, thư viện bên thứ ba và giấy phép phần mềm sử dụng trong dự án.}
+\label{tab:external_references}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{7.7cm}}
+\toprule
+\textbf{Module / Tệp trong Dự án} & \textbf{Nguồn Tham khảo / Thư viện} & \textbf{Phạm vi Tham khảo và Sử dụng} \\
+\midrule
+\texttt{src/common/bounds.py}\newline (\texttt{greedy\_dsatur\_bcp}) & Kho mã nguồn chính thức của Faber và cộng sự~\cite{Faber2024SAT} (\texttt{popsatgcpbcp}) & Tham khảo và chuyển thể trực tiếp từ hàm \texttt{DSaturBandwidth} trong tệp \texttt{Heuristiken.py} nhằm tái hiện chính xác cận trên tham lam $H(G)$ của bài báo gốc. \\
+\addlinespace
+\texttt{src/common/}\newline \texttt{graph\_loader.py}\newline \& \texttt{data/GEOM/} & Michael Trick~\cite{Trick2002COLOR}; Faber và cộng sự~\cite{Faber2024SAT} & Bộ 33 đồ thị DIMACS \texttt{.col} \texttt{GEOM}; quy tắc bỏ cạnh khuyên (self-loop) tham khảo từ \texttt{Utility.py} của \texttt{popsatgcpbcp}; bảng giá trị tối ưu tham chiếu (\texttt{TABLE5\_OPTIMAL}) trích từ Bảng~5 của~\cite{Faber2024SAT}. \\
+\addlinespace
+\texttt{src/sat\_pairwise/}\newline \& \texttt{src/sat\_order/} & \texttt{PySAT}~\cite{Ignatiev2018PySAT}; \texttt{CaDiCaL 1.5.3}~\cite{Biere2024CaDiCaL} & Các công thức từ~\cite{Faber2024SAT,Sinz2005Card,Klieber2007Commander,Chen2010Product} do nhóm tự lập trình tường minh; dùng \texttt{PySAT} (\texttt{CNF}, \texttt{IDPool}, \texttt{Solver}) để gọi \texttt{CaDiCaL}, đồng thời hỗ trợ tùy chọn dự phòng \texttt{CardEnc} cho các kiểu AMO mở rộng. \\
+\addlinespace
+\texttt{src/exact\_baselines/}\newline \texttt{ilp\_solvers.py} & \texttt{Gurobi} (\texttt{gurobipy})~\cite{Gurobi2025}; \texttt{IBM ILOG CPLEX} (\texttt{cplex})~\cite{CPLEX2022} & Các mô hình ILP (\texttt{ASS-I-B}, \texttt{POP-I-B}, \texttt{POPH-I-B}) xây dựng theo~\cite{Faber2024SAT,Dias2021BMCP} và giải bằng \texttt{Gurobi} cùng \texttt{CPLEX MIP} thông qua \textbf{Giấy phép Học thuật (Academic Licenses)}. \\
+\addlinespace
+\texttt{src/exact\_baselines/}\newline \texttt{cp\_solvers.py} & \texttt{OR-Tools CP-SAT}~\cite{ORTools2024}; \texttt{DOcplex CP}~\cite{CPLEX2022} & Mô hình CP biến nguyên trực tiếp theo~\cite{Dias2021BMCP,Faber2024SAT}, chạy trên \texttt{Google OR-Tools} (mã nguồn mở Apache 2.0) và \texttt{IBM CPLEX CP Optimizer} bằng \textbf{Giấy phép IBM Academic Initiative}. \\
+\addlinespace
+\texttt{scripts/}\newline \texttt{plot\_cnsplots.py}\newline \& \texttt{report/} & \texttt{cnsplots}, \texttt{matplotlib}, \texttt{pandas}; Elsevier \texttt{cas-sc.cls} & Trực quan hóa chuẩn công bố bằng thư viện \texttt{cnsplots} (\url{https://cnsplots.farid.one/latest/}); báo cáo định dạng theo lớp LaTeX một cột \texttt{cas-sc} của nhà xuất bản Elsevier. \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\textbf{Ghi chú về Chứng chỉ Phần mềm Thương mại.} Toàn bộ các thực nghiệm sử dụng \texttt{Gurobi Optimizer} và \texttt{IBM ILOG CPLEX Optimization Studio} (bao gồm cả \texttt{CPLEX MIP} và \texttt{CPLEX CP Optimizer}) đều được nhóm thực thi hợp lệ thông qua \emph{Giấy phép Học thuật (Academic Licenses)} dành cho nghiên cứu và học tập tại trường đại học. Việc sử dụng chứng chỉ học thuật cho phép đánh giá đầy đủ toàn bộ các đồ thị \texttt{GEOM} kích thước lớn (lên tới $|V| = 120$, $|E| = 1{,}491$ và hơn $1.7 \times 10^6$ ràng buộc) mà không bị giới hạn kích thước mô hình như các phiên bản miễn phí (Community Edition).
 
 \section*{Tính sẵn có của Dữ liệu và Mã nguồn (Data Availability)}
 Toàn bộ mã nguồn, bộ dữ liệu chuẩn (\texttt{GEOM}), nhật ký thực nghiệm và kịch bản vẽ biểu đồ đều được công bố công khai tại: \url{https://github.com/dxbang1383/BCP}.

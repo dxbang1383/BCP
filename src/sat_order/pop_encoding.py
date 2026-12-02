@@ -19,6 +19,7 @@ def build_pop_s_b_cnf(
     Các nhóm mệnh đề (Clauses):
         - ~y_{v,k} với mọi đỉnh v: Không đỉnh nào có màu lớn hơn k (chặn trên).
         - y_{v,i} v ~y_{v,i+1} với mọi đỉnh v, i = 1..k-1: Tính bắc cầu (nếu màu > i+1 thì chắc chắn > i).
+        
         - ~y_{u,i-1} v y_{u,i} v ~y_{v,i-d(e)} v y_{v,i+d(e)-1} với mọi cạnh e={u,v}, màu i = 1..k:
             Ràng buộc khoảng cách cạnh: Nếu đỉnh u mang màu i thì đỉnh v phải <= i - d(e) hoặc >= i + d(e).
             (Quy ước biên: y_{w, idx} = True nếu idx < 1; y_{w, idx} = False nếu idx > k).

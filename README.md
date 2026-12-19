@@ -18,10 +18,14 @@ BCP/
 │   ├── sat_order/                # POP-S-B & POPH-S-B order encodings (Multi-shot & Incremental)
 │   └── exact_baselines/          # ILP (Gurobi, CPLEX MIP) & CP (OR-Tools CP-SAT, CPLEX CP)
 ├── scripts/
-│   ├── run_benchmark.py          # Automated benchmark runner with hard wall-clock timeouts
-│   └── plot_cnsplots.py          # Publication-quality plots via cnsplots
+│   ├── run_benchmark.py          # Stage 1 (120s) automated benchmark runner
+│   ├── run_stage2_1800s.py       # Stage 2 (1800s/3600s) resumable SAT runner
+│   ├── plot_cnsplots.py          # Stage 1 publication-quality plots via cnsplots
+│   └── plot_stage2_3600s.py      # Stage 2 (3600s) scalability plots
 ├── results/
-│   ├── raw_logs/                 # 726 benchmark runs (benchmark_ass/pop/baselines.csv)
+│   ├── raw_logs/                 # Stage 1: 726 benchmark runs @ 120s (22 configs)
+│   ├── raw_logs_3600s/           # Stage 2: 165 SAT runs @ 3600s (5 configs)
+│   ├── stage2_3600s_summary.md   # Stage 2 summary tables & takeaways
 │   └── figures/                  # Generated figures (.pdf, .png, .svg)
 └── report/                       # Elsevier LaTeX source (main.tex, main_vi.tex, references.bib)
 ```
@@ -61,11 +65,14 @@ python scripts/run_benchmark.py --method ASS-S-B --mode incremental --amo comman
 
 ```bash
 python scripts/plot_cnsplots.py
+python scripts/plot_stage2_3600s.py
 ```
 
 ---
 
-## Key Experimental Results (33 `GEOM` Instances, 120s Timeout)
+## Key Experimental Results (Two-Stage Protocol, 891 Total Runs)
+
+### Stage 1: Cross-Paradigm & Ablation Benchmark (22 Configs, 120s Timeout)
 
 **Hardware:** AMD Ryzen 7 7735HS (3.20 GHz), 16.0 GB RAM (6400 MT/s), 64-bit Windows 11.  
 **Solvers:** `CaDiCaL 1.5.3` (via PySAT, single-threaded), `OR-Tools CP-SAT` (8 workers), `Gurobi` & `IBM ILOG CPLEX` (MIP & CP, Academic Licenses).
@@ -88,6 +95,22 @@ python scripts/plot_cnsplots.py
 
 ![Cactus Plot](results/figures/cactus_plot.png)
 
+### Stage 2: Extended SAT Scalability Study (5 Configs, 3600s Timeout)
+
+**Hardware:** Intel Core i5-9300H (2.40 GHz, 4C/8T), 16.0 GB RAM, 64-bit Windows 11 (`results/raw_logs_3600s/benchmark_stage2_sat_3600s.csv`).
+
+| Configuration (`CaDiCaL 1.5.3`) | Proven Opt | Match UB | Median (s) | Mean (s) | Total Time | `GEOM120b` UB |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`POP-S-B` (Incremental, 4-CNF)** | **32 / 33** | **33 / 33** | **0.88** | **149.70** | **1.37 h** | **83** *(matches Lit. LB)* |
+| `POP-S-B` (Multi-shot, 4-CNF) | **32 / 33** | **33 / 33** | 1.32 | 168.42 | 1.54 h | **83** *(matches Lit. LB)* |
+| `POPH-S-B` (Incremental, 3-CNF) | **32 / 33** | **33 / 33** | 1.22 | 186.11 | 1.71 h | **83** *(matches Lit. LB)* |
+| `POPH-S-B` (Multi-shot, 3-CNF) | **32 / 33** | **33 / 33** | 2.96 | 188.62 | 1.73 h | 84 |
+| `ASS-S-B` Commander (Incremental) | 23 / 33 | 29 / 33 | 30.90 | 1,200.46 | 11.00 h | 85 |
+
+- Matches Faber et al. (SAT 2024)'s **32/33** proven optima at the 1-hour limit on consumer hardware, while tightening the sole open instance **`GEOM120b`** from `UB = 85` down to a validated **`UB = 83`** (matching the literature lower bound).
+
+![Stage 2 3600s Cactus Plot](results/figures/stage2_cactus_3600s.png)
+
 ---
 
 ## Team Members & Responsibilities
@@ -95,7 +118,7 @@ python scripts/plot_cnsplots.py
 | Member | Role | Main Responsibilities |
 | :--- | :--- | :--- |
 | **Tran Duc Dien** | Member 1 *(Team Leader)* | Project coordination, repository framework & `src/common/` (`graph_loader`, DSatur $H(G)$, validator), `ASS-S-B` with 5 explicit AMO encodings (`src/sat_pairwise/`), benchmark runner (`scripts/run_benchmark.py`) & full 726-run 120s execution. |
-| **Do Xuan Bang** | Member 2 | Partial-ordering SAT encodings `POP-S-B` & `POPH-S-B` (`src/sat_order/`), Multi-shot & Incremental SAT descending search controllers, figure refinement, and presentation slide deck (25 slides). |
+| **Do Xuan Bang** | Member 2 | Partial-ordering SAT encodings `POP-S-B` & `POPH-S-B` (`src/sat_order/`), Multi-shot & Incremental SAT descending search controllers, Stage 2 (3600s, 165 runs) SAT scalability execution & plotting, figure refinement, and presentation slide deck (26 slides). |
 | **To Duc Anh** | Member 3 | Exact ILP (`ASS-I-B`, `POP-I-B`, `POPH-I-B` on Gurobi & CPLEX MIP) and CP (`OR-Tools CP-SAT`, `CPLEX CP`) baselines (`src/exact_baselines/`), and `cnsplots` visualization pipeline (`scripts/plot_cnsplots.py`). |
 
 ---

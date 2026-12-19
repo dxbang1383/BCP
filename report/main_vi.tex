@@ -39,7 +39,7 @@
     country={Việt Nam}}
 
 \begin{abstract}
-Trong báo cáo này, chúng tôi nghiên cứu và đánh giá các phương pháp mã hóa Thỏa mãn Mệnh đề Logic (Boolean Satisfiability --- SAT) cho Bài toán Tô màu Băng thông (Bandwidth Coloring Problem --- BCP) trên bộ dữ liệu chuẩn gồm 33 đồ thị hình học (\texttt{GEOM}). Cụ thể, chúng tôi cài đặt và so sánh phương pháp mã hóa dựa trên phép gán / từng cặp (\texttt{ASS-S-B}) kết hợp với 5 ràng buộc lực lượng Nhiều-nhất-một (At-Most-One --- AMO: Pairwise, Sequential Counter, Binary, Commander và Product) với các phương pháp mã hóa dựa trên thứ tự từng phần / thứ tự (\texttt{POP-S-B} và \texttt{POPH-S-B}) được đề xuất bởi Faber, Jabrayilov và Mutzel (SAT 2024), giải bằng \texttt{CaDiCaL} thông qua PySAT. Cả hai chiến lược giải SAT nhiều lần độc lập (Multi-shot SAT) và giải SAT tăng trưởng (Incremental SAT) đều được khảo sát và đối sánh với các mô hình giải chính xác bằng Quy hoạch Tuyến tính Nguyên (ILP: Gurobi, CPLEX MIP) và Lập trình Ràng buộc (CP: CPLEX CP, OR-Tools CP-SAT).
+Trong báo cáo này, chúng tôi nghiên cứu và đánh giá các phương pháp mã hóa Thỏa mãn Mệnh đề Logic (Boolean Satisfiability --- SAT) cho Bài toán Tô màu Băng thông (Bandwidth Coloring Problem --- BCP) trên bộ dữ liệu chuẩn gồm 33 đồ thị hình học (\texttt{GEOM}). Cụ thể, chúng tôi cài đặt và so sánh phương pháp mã hóa dựa trên phép gán / từng cặp (\texttt{ASS-S-B}) kết hợp với 5 ràng buộc lực lượng Nhiều-nhất-một (At-Most-One --- AMO: Pairwise, Sequential Counter, Binary, Commander và Product) với các phương pháp mã hóa dựa trên thứ tự từng phần / thứ tự (\texttt{POP-S-B} và \texttt{POPH-S-B}) được đề xuất bởi Faber, Jabrayilov và Mutzel (SAT 2024), giải bằng \texttt{CaDiCaL} thông qua PySAT. Cả hai chiến lược giải Multi-shot SAT và Incremental SAT được đánh giá theo giao thức thực nghiệm hai tầng: Tầng~1 đối sánh toàn diện 22 cấu hình ở mốc 120\,s (bao gồm các mô hình cơ sở Gurobi, CPLEX MIP, CPLEX CP và OR-Tools CP-SAT) và Tầng~2 mở rộng lên mốc 3600\,s (khớp giới hạn 1 giờ của Faber và cộng sự) cho 5 cấu hình SAT đại diện, qua đó cả 4 biến thể mã hóa thứ tự đều chứng minh tối ưu 32/33 đồ thị và siết chặt đồ thị mở \texttt{GEOM120b} xuống $UB = 83$.
 \end{abstract}
 
 \begin{keywords}
@@ -61,7 +61,7 @@ Gần đây, Faber, Jabrayilov và Mutzel \cite{Faber2024SAT} đã xem xét lạ
     \item Đối sánh các phương pháp SAT với các phương pháp giải chính xác cơ sở bằng Quy hoạch Tuyến tính Nguyên (\texttt{ASS-I-B}, \texttt{POP-I-B}, \texttt{POPH-I-B} trên Gurobi và CPLEX MIP) và Lập trình Ràng buộc (OR-Tools CP-SAT và CPLEX CP Optimizer) trên toàn bộ 33 đồ thị \texttt{GEOM}.
 \end{enumerate}
 
-Phần còn lại của báo cáo được tổ chức như sau. Mục~2 trình bày định nghĩa hình thức bài toán BCP, cặp cận ban đầu $L(G)$, $H(G)$ và cấu trúc bộ dữ liệu \texttt{GEOM}. Mục~3 trình bày chi tiết các phương pháp mã hóa SAT (\texttt{ASS-S-B} với 5 biến thể AMO, \texttt{POP-S-B} và \texttt{POPH-S-B}) cùng hai chiến lược tìm kiếm tuyến tính giảm dần Multi-shot và Incremental SAT. Mục~4 mô tả các mô hình giải chính xác cơ sở ILP và CP, Mục~5 báo cáo kết quả đánh giá thực nghiệm trên cả 22 cấu hình trong giới hạn 120\,s, và Mục~6 tổng kết báo cáo cùng các hạn chế và hướng phát triển.
+Phần còn lại của báo cáo được tổ chức như sau. Mục~2 trình bày định nghĩa hình thức bài toán BCP, cặp cận ban đầu $L(G)$, $H(G)$ và cấu trúc bộ dữ liệu \texttt{GEOM}. Mục~3 trình bày chi tiết các phương pháp mã hóa SAT (\texttt{ASS-S-B} với 5 biến thể AMO, \texttt{POP-S-B} và \texttt{POPH-S-B}) cùng hai chiến lược tìm kiếm tuyến tính giảm dần Multi-shot và Incremental SAT. Mục~4 mô tả các mô hình giải chính xác cơ sở ILP và CP, Mục~5 báo cáo kết quả đánh giá thực nghiệm hai tầng (22 cấu hình ở giới hạn 120\,s và khảo sát mở rộng 3600\,s trên 5 cấu hình SAT dẫn đầu), và Mục~6 tổng kết báo cáo cùng các hạn chế và hướng phát triển.
 
 \section{Cơ sở Lý thuyết và Phát biểu Bài toán}
 % [Thành viên 1 phụ trách: Định nghĩa BCP, cận trên tham lam H(G)]
@@ -262,7 +262,12 @@ Mô hình này được thực thi trên \texttt{OR-Tools CP-SAT} (sử dụng r
 \section{Đánh giá Thực nghiệm trên 33 Đồ thị GEOM}
 
 \subsection{Thiết lập Thực nghiệm}
-Toàn bộ các thực nghiệm được thực thi trên máy trạm trang bị vi xử lý AMD Ryzen 7 7735HS (3.20\,GHz), 16.0\,GB RAM (6400\,MT/s), chạy hệ điều hành Windows 11 64-bit. Tất cả các cấu hình bộ giải được đánh giá trên đầy đủ 33 đồ thị chuẩn \texttt{GEOM} dưới cùng một giới hạn thời gian ngắt cứng (hard wall-clock timeout) đồng nhất là \textbf{120 giây (2 phút) cho mỗi đồ thị}, tạo ra 726 lượt chạy thực nghiệm trên 22 cấu hình bộ giải (10 biến thể \texttt{ASS-S-B}, 4 biến thể \texttt{POP-S-B}/\texttt{POPH-S-B}, 6 cấu hình ILP trên Gurobi và CPLEX MIP, cùng 2 bộ giải CP trên OR-Tools CP-SAT và CPLEX CP Optimizer) được lưu trong ba tệp nhật ký chuẩn hóa tại \texttt{results/raw\_logs/} (\texttt{benchmark\_ass.csv}, \texttt{benchmark\_pop.csv} và \texttt{benchmark\_baselines.csv}). Tất cả các mã hóa SAT được giải đơn luồng bằng \texttt{CaDiCaL} (\texttt{cadical153} qua PySAT~\cite{Ignatiev2018PySAT,Biere2024CaDiCaL}) bên trong tiến trình con cô lập có truyền dữ liệu qua đường ống liên tiến trình để đảm bảo ngắt cứng chính xác các lời gọi C++ SAT khi hết giờ trong khi vẫn bảo toàn nghiệm hợp lệ tốt nhất $(LB, UB)$ tìm được trước thời điểm dừng. Đối với các mô hình cơ sở chính xác, \texttt{OR-Tools CP-SAT}~\cite{ORTools2024} được cấu hình với 8 luồng tìm kiếm (workers), trong khi \texttt{Gurobi Optimizer}~\cite{Gurobi2025} và \texttt{IBM ILOG CPLEX Optimization Studio} (cả MIP và CP Optimizer)~\cite{CPLEX2022} được chạy bằng \textbf{Giấy phép Học thuật (Academic Licenses)} chính thức, không bị giới hạn số lượng biến hay ràng buộc.
+Chúng tôi áp dụng \textbf{giao thức thực nghiệm hai tầng} trên toàn bộ 33 đồ thị chuẩn \texttt{GEOM} (tổng cộng 891 lượt chạy):
+\begin{itemize}
+    \item \textbf{Tầng 1 (Đối sánh liên họ \& khảo sát thành phần, giới hạn 120\,s):} Thực thi trên máy trạm trang bị vi xử lý AMD Ryzen 7 7735HS (3.20\,GHz), 16.0\,GB RAM (6400\,MT/s), Windows 11 64-bit. Dưới giới hạn ngắt cứng đồng nhất \textbf{120 giây (2 phút) mỗi đồ thị}, nhóm thực hiện 726 lượt chạy trên toàn bộ 22 cấu hình bộ giải (10 biến thể \texttt{ASS-S-B}, 4 biến thể \texttt{POP-S-B}/\texttt{POPH-S-B}, 6 cấu hình ILP trên Gurobi và CPLEX MIP, cùng 2 bộ giải CP trên OR-Tools CP-SAT và CPLEX CP Optimizer), lưu tại \texttt{results/raw\_logs/} (\texttt{benchmark\_ass.csv}, \texttt{benchmark\_pop.csv} và \texttt{benchmark\_baselines.csv}).
+    \item \textbf{Tầng 2 (Khảo sát khả năng mở rộng SAT ở giới hạn 3600\,s):} Nhằm đối sánh trực tiếp với mốc 1 giờ của Faber và cộng sự~\cite{Faber2024SAT} trên các đồ thị dày khó nhất (\texttt{GEOM100a}--\texttt{GEOM120b}), nhóm tiếp tục thực thi trọn bộ 4 cấu hình mã hóa thứ tự (\texttt{POP-S-B} và \texttt{POPH-S-B} $\times$ Incremental và Multi-shot) cùng đại diện mạnh nhất của nhánh gán màu (\texttt{ASS-S-B Commander Incremental}) trên đủ 33 đồ thị \texttt{GEOM} (165 lượt chạy) với giới hạn \textbf{3600 giây (1 giờ) mỗi đồ thị} trên máy phụ chuyên dụng (Intel Core i5-9300H @ 2.40\,GHz, 4 nhân / 8 luồng, 16\,GB RAM, Windows 11 64-bit). Dữ liệu được tách riêng tại \texttt{results/raw\_logs\_3600s/benchmark\_stage2\_sat\_3600s.csv}.
+\end{itemize}
+Tất cả các mã hóa SAT được giải đơn luồng bằng \texttt{CaDiCaL} (\texttt{cadical153} qua PySAT~\cite{Ignatiev2018PySAT,Biere2024CaDiCaL}) bên trong tiến trình con cô lập có truyền dữ liệu qua đường ống liên tiến trình để đảm bảo ngắt cứng chính xác các lời gọi C++ SAT khi hết giờ trong khi vẫn bảo toàn nghiệm hợp lệ tốt nhất $(LB, UB)$ tìm được trước thời điểm dừng. Đối với các mô hình cơ sở chính xác, \texttt{OR-Tools CP-SAT}~\cite{ORTools2024} được cấu hình với 8 luồng tìm kiếm (workers), trong khi \texttt{Gurobi Optimizer}~\cite{Gurobi2025} và \texttt{IBM ILOG CPLEX Optimization Studio} (cả MIP và CP Optimizer)~\cite{CPLEX2022} được chạy bằng \textbf{Giấy phép Học thuật (Academic Licenses)} chính thức, không bị giới hạn số lượng biến hay ràng buộc.
 
 \subsection{Đánh giá \texttt{ASS-S-B}: Tác động của các Mã hóa AMO và Chế độ Giải}
 % [Thành viên 1 phụ trách phân tích thực nghiệm ASS-S-B, 5 biến thể AMO và so sánh kích thước mã hóa]
@@ -450,17 +455,83 @@ Hình~\ref{fig:cactus_plot} trình bày biểu đồ xương rồng (cactus / su
 \label{fig:runtime_comparison}
 \end{figure}
 
+\subsection{Tầng 2: Khảo sát Khả năng Mở rộng của SAT ở Mốc 3600\,s}
+Trong khi Tầng~1 (120\,s) đã phân tầng rõ ràng toàn bộ 22 cấu hình trên cả 4 hệ hình (Order SAT, Pairwise SAT, CP và ILP), vẫn còn 3 đồ thị dày khó nhất (\texttt{GEOM100a}, \texttt{GEOM110b} và \texttt{GEOM120b}) chưa hoàn tất chứng minh UNSAT với \texttt{POP-S-B (incremental)}, và cả 10 biến thể \texttt{ASS-S-B} đều hết giờ trên 6 đồ thị dày cỡ lớn. Để đối sánh trực tiếp với mốc 3600\,s của bài báo gốc~\cite{Faber2024SAT} mà không lãng phí tài nguyên chạy lại các cấu hình đã bị áp đảo, Tầng~2 đánh giá trọn bộ ma trận $2 \times 2$ của họ mã hóa thứ tự (\texttt{POP-S-B} và \texttt{POPH-S-B} $\times$ Incremental và Multi-shot) cùng đại diện mạnh nhất của họ gán màu (\texttt{ASS-S-B Commander Incremental}) trên toàn bộ 33 đồ thị \texttt{GEOM} với giới hạn \textbf{3600\,s} (165 lượt chạy trên Intel Core i5-9300H). Bảng~\ref{tab:stage2_summary} và Bảng~\ref{tab:stage2_hard6} tổng hợp kết quả toàn cục và chi tiết 6 đồ thị khó nhất; Hình~\ref{fig:stage2_cactus_3600s} và Hình~\ref{fig:stage2_hard6_comparison} trực quan hóa đường cong sống sót và độ siết cận trên \texttt{GEOM120b}.
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Hiệu năng tổng hợp Tầng~2 của 5 cấu hình SAT đại diện trên toàn bộ 33 đồ thị \texttt{GEOM} ở giới hạn 3600\,s (\texttt{CaDiCaL 1.5.3}, Intel Core i5-9300H @ 2.40\,GHz).}
+\label{tab:stage2_summary}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Phương pháp} & \textbf{Chế độ (Mã hóa / AMO)} & \textbf{Opt} & \textbf{Match UB} & \textbf{Trung vị (s)} & \textbf{Trung bình (s)} & \textbf{Tổng TG (giờ)} \\
+\midrule
+\texttt{POP-S-B}  & Incremental (Order, 4-CNF)        & \textbf{32/33} & \textbf{33/33} & \textbf{0.88} & \textbf{149.70} & \textbf{1.37\,h} \\
+\texttt{POP-S-B}  & Multi-shot (Order, 4-CNF)         & \textbf{32/33} & \textbf{33/33} & 1.32          & 168.42          & 1.54\,h          \\
+\texttt{POPH-S-B} & Incremental (Hybrid Order, 3-CNF) & \textbf{32/33} & \textbf{33/33} & 1.22          & 186.11          & 1.71\,h          \\
+\texttt{POPH-S-B} & Multi-shot (Hybrid Order, 3-CNF)  & \textbf{32/33} & \textbf{33/33} & 2.96          & 188.62          & 1.73\,h          \\
+\midrule
+\texttt{ASS-S-B}  & Incremental (Commander AMO)       & 23/33          & 29/33          & 30.90         & 1,200.46        & 11.00\,h         \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[pos=htbp]
+\centering
+\caption{Kết quả chi tiết Tầng~2 (timeout 3600\,s) trên 6 đồ thị dày khó nhất (\texttt{GEOM100a}--\texttt{GEOM120b}) so với Bảng~5 của Faber và cộng sự~\cite{Faber2024SAT} (\texttt{kissat 3.1.1}, 3600\,s). Mỗi ô ghi cận trên hợp lệ tốt nhất $UB$ và tổng thời gian (giây); ``TO'' là hết giờ 3600\,s.}
+\label{tab:stage2_hard6}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Đồ thị} & \textbf{Faber và cs.~\cite{Faber2024SAT}} & \textbf{\texttt{POP-S-B} (Inc)} & \textbf{\texttt{POP-S-B} (Multi)} & \textbf{\texttt{POPH-S-B} (Inc)} & \textbf{\texttt{POPH-S-B} (Multi)} & \textbf{\texttt{ASS-S-B} Cmd (Inc)} \\
+\midrule
+\texttt{GEOM100a} & 66 (opt)      & \textbf{66 (244.2\,s)} & 66 (519.4\,s)          & 66 (246.5\,s)          & 66 (627.4\,s) & 67 (TO) \\
+\texttt{GEOM100b} & 71 (opt)      & \textbf{71 (101.0\,s)} & 71 (160.4\,s)          & 71 (154.2\,s)          & 71 (192.6\,s) & 72 (TO) \\
+\texttt{GEOM110a} & 69 (opt)      & \textbf{69 (194.8\,s)} & 69 (461.4\,s)          & 69 (625.8\,s)          & 69 (205.2\,s) & 71 (TO) \\
+\texttt{GEOM110b} & 77 (opt)      & 77 (483.8\,s)          & \textbf{77 (472.7\,s)} & 77 (903.5\,s)          & 77 (793.5\,s) & 77 (TO) \\
+\texttt{GEOM120a} & 82 (opt)      & \textbf{82 (216.5\,s)} & 82 (216.5\,s)          & 82 (508.6\,s)          & 82 (617.0\,s) & 83 (TO) \\
+\texttt{GEOM120b} & $[83, 85]$    & \textbf{83 (TO)}       & \textbf{83 (TO)}       & \textbf{83 (TO)}       & 84 (TO)       & 85 (TO) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[pos=htbp]
+\centering
+\includegraphics[width=\textwidth]{stage2_cactus_3600s.pdf}
+\caption{Biểu đồ Cactus mở rộng Tầng~2 (giới hạn 3600\,s, thang logarit) cho 5 cấu hình SAT trên 33 đồ thị \texttt{GEOM}. Đường nét đứt dọc đánh dấu mốc cắt 120\,s của Tầng~1.}
+\label{fig:stage2_cactus_3600s}
+\end{figure}
+
+\begin{figure}[pos=htbp]
+\centering
+\includegraphics[width=\textwidth]{stage2_hard6_comparison.pdf}
+\caption{Phân tích Tầng~2 trên 6 đồ thị \texttt{GEOM} khó nhất: (a)~thời gian chứng minh tối ưu của 4 biến thể mã hóa thứ tự trên \texttt{GEOM100a}--\texttt{GEOM120a} (nơi \texttt{ASS-S-B} hết giờ 3600\,s trên cả 5 đồ thị), và (b)~cận trên hợp lệ tốt nhất tìm được trên đồ thị mở \texttt{GEOM120b} so với Faber và cộng sự~\cite{Faber2024SAT} ($UB = 85$) cùng cận dưới văn liệu ($LB = 83$).}
+\label{fig:stage2_hard6_comparison}
+\end{figure}
+
+Bốn phát hiện khoa học nổi bật được rút ra từ thực nghiệm mở rộng Tầng~2:
+\begin{enumerate}
+    \item \textbf{Khớp hoàn toàn 32/33 đồ thị tối ưu với bài báo gốc~\cite{Faber2024SAT} trên phần cứng phổ thông:} Khi nâng ngân sách lên 3600\,s, cả 4 cấu hình mã hóa thứ tự đều chứng minh tối ưu được \textbf{32/33 đồ thị}---khép lại hoàn toàn \texttt{GEOM100a} (244.2\,s) và \texttt{GEOM110b} (483.8\,s) chỉ trong chưa đầy 10 phút với \texttt{POP-S-B (incremental)}. Toàn bộ 32 giá trị tối ưu trùng khớp 100\% với Bảng~5 của~\cite{Faber2024SAT} dù chạy trên laptop phổ thông thay vì máy chủ Xeon.
+    \item \textbf{Siết chặt đồ thị mở \texttt{GEOM120b} xuống $UB = 83$:} Đồ thị duy nhất chưa hoàn tất chứng minh UNSAT trong 3600\,s là \texttt{GEOM120b}---trùng khớp với đồ thị mở duy nhất $[83, 85]$ của Faber và cộng sự~\cite{Faber2024SAT}. Đáng chú ý, 3 cấu hình mã hóa thứ tự của nhóm (\texttt{POP-S-B Incremental}, \texttt{POP-S-B Multi-shot} và \texttt{POPH-S-B Incremental}) đều tìm ra phép tô màu hợp lệ đạt $UB = 83$ (đã kiểm định độc lập bởi \texttt{validator.py}), \textbf{cải thiện 2 màu so với mốc $UB = 85$ của bài báo gốc} và chạm đúng cận dưới văn liệu $LB = 83$.
+    \item \textbf{Duy trì ưu thế của \texttt{POP-S-B (Incremental)} ở giới hạn 3600\,s:} Trên toàn bộ 33 đồ thị, \texttt{POP-S-B (incremental)} tiếp tục là cấu hình nhanh nhất (\textbf{trung vị 0.88\,s}, \textbf{tổng 1.37\,h}), nhanh hơn \texttt{POP-S-B (multi-shot)} tới \textbf{2.13$\times$} trên \texttt{GEOM100a} (244.2\,s so với 519.4\,s) và \textbf{2.37$\times$} trên \texttt{GEOM110a} (194.8\,s so với 461.4\,s), đồng thời vượt trội cả hai biến thể \texttt{POPH-S-B} (1.71\,h--1.73\,h).
+    \item \textbf{Khẳng định rào cản cấu trúc của Mã hóa Gán màu:} Ngay cả khi được cấp thời gian gấp \textbf{30 lần} ($120\text{\,s} \to 3600\text{\,s}$), \texttt{ASS-S-B Commander (incremental)} chỉ giải thêm được đúng 2 đồ thị (21/33 $\to$ \textbf{23/33} tối ưu) và vẫn hết giờ trên toàn bộ 10 đồ thị dày khó nhất (\texttt{GEOM80a}--\texttt{GEOM120b}), tiêu tốn \textbf{11.00\,h}---chậm hơn \textbf{8.0$\times$} so với \texttt{POP-S-B (incremental)}. Điều này khẳng định việc loại bỏ thừa số $\bar{d}$ khỏi độ phức tạp mệnh đề là đột phá mang tính bản chất cấu trúc.
+\end{enumerate}
+
 \section{Kết luận}
-Trong nghiên cứu này, chúng tôi đã cài đặt và đánh giá toàn diện các phương pháp mã hóa SAT cho Bài toán Tô màu Băng thông trên 33 đồ thị chuẩn \texttt{GEOM} (726 lượt chạy, timeout 120\,s), tái hiện và mở rộng khung nghiên cứu của Faber, Jabrayilov và Mutzel \cite{Faber2024SAT}. Kết hợp các phân tích về SAT gán màu (\texttt{ASS-S-B}), SAT thứ tự từng phần (\texttt{POP-S-B}, \texttt{POPH-S-B}) và các mô hình cơ sở ILP/CP, chúng tôi rút ra bốn kết luận chính:
+Trong nghiên cứu này, chúng tôi đã cài đặt và đánh giá toàn diện các phương pháp mã hóa SAT cho Bài toán Tô màu Băng thông trên 33 đồ thị chuẩn \texttt{GEOM} theo giao thức hai tầng (tổng cộng 891 lượt chạy: 726 lượt đối sánh liên họ ở 120\,s và 165 lượt mở rộng SAT ở 3600\,s), tái hiện và mở rộng khung nghiên cứu của Faber, Jabrayilov và Mutzel \cite{Faber2024SAT}. Kết hợp các phân tích về SAT gán màu (\texttt{ASS-S-B}), SAT thứ tự từng phần (\texttt{POP-S-B}, \texttt{POPH-S-B}) và các mô hình cơ sở ILP/CP, chúng tôi rút ra năm kết luận chính:
 \begin{enumerate}
     \item \textbf{Hiệu quả của các mã hóa AMO tuyến tính trong \texttt{ASS-S-B}:} Các phương pháp AMO tuyến tính---đặc biệt là \texttt{commander}, \texttt{product} và \texttt{seqcounter}---giúp giảm số lượng mệnh đề trung bình của \texttt{ASS-S-B} tới \textbf{33.8\%} so với mã hóa \texttt{pairwise} ngây thơ. Trong giới hạn 120\,s, cả 10 biến thể \texttt{ASS-S-B} đều đạt 21/33 tối ưu, trong đó \texttt{ASS-S-B (commander, incremental)} dẫn đầu họ với tốc độ trên 21 bài chung đạt 6.288\,s (\textbf{nhanh hơn 2.65$\times$} so với \texttt{pairwise}) và cận trên trung bình tốt nhất (47.97).
-    \item \textbf{Đột phá của mã hóa thứ tự từng phần (\texttt{POP-S-B}) so với \texttt{ASS-S-B}, CP và ILP:} Bất chấp các tối ưu hóa về AMO, số mệnh đề băng thông $\mathcal{O}(k |E| (2\bar{d} - 1))$ vẫn là nút thắt cấu trúc chi phối của \texttt{ASS-S-B} trên đồ thị dày. Nhờ mã hóa điều kiện tách khoảng chỉ với $\mathcal{O}(k(|V| + |E|))$ mệnh đề hoàn toàn độc lập với $\bar{d}$, \texttt{POP-S-B (incremental)} giảm \textbf{8.6$\times$--13.0$\times$} số mệnh đề, chứng minh tối ưu tới \textbf{30/33 đồ thị} trong 120\,s (đạt \textbf{33/33 Match UB}, kể cả $UB = 84$ trên \texttt{GEOM120b}), chạy \textbf{nhanh hơn 31.8$\times$--84.1$\times$} so với \texttt{ASS-S-B} trên 21 bài chung, và vượt xa \texttt{OR-Tools CP-SAT} (25/33), \texttt{CPLEX CP} (21/33), \texttt{Gurobi ILP} (18/33) và \texttt{CPLEX MIP} (11/33).
-    \item \textbf{Mô hình thuần \texttt{POP-S-B} (4-CNF) vượt trội mô hình lai \texttt{POPH-S-B} (3-CNF):} \texttt{POP-S-B} dùng ít hơn một nửa số biến và ít hơn \textbf{2.21$\times$} số mệnh đề, chứng minh tối ưu nhiều bài hơn (30/33 so với 27/33 ở chế độ Incremental) và chạy \textbf{nhanh hơn 1.36$\times$--1.82$\times$} trên 27 bài giải chung nhờ cơ chế hai literal canh gác của \texttt{CaDiCaL}.
-    \item \textbf{Sức mạnh nhất quán của chiến lược Incremental SAT:} Siết chặt ngưỡng màu bằng mệnh đề đơn ($\neg y_{v, k}$ trong \texttt{POP}/\texttt{POPH} và $\neg x_{v, c}$ trong \texttt{ASS-S-B}) cắt giảm từ \textbf{18.7$\times$--25.8$\times$} chi phí sinh CNF trong Python, tăng tốc tổng thời gian giải lên \textbf{1.47$\times$--1.96$\times$} trên các bài giải chung nhờ bảo toàn kho mệnh đề xung đột học được cùng điểm hoạt động VSIDS, đồng thời cho cận trên chặt nhất trên toàn bộ bộ dữ liệu.
+    \item \textbf{Đột phá của mã hóa thứ tự từng phần (\texttt{POP-S-B}) so với \texttt{ASS-S-B}, CP và ILP:} Bất chấp các tối ưu hóa về AMO, số mệnh đề băng thông $\mathcal{O}(k |E| (2\bar{d} - 1))$ vẫn là nút thắt cấu trúc chi phối của \texttt{ASS-S-B} trên đồ thị dày. Nhờ mã hóa điều kiện tách khoảng chỉ với $\mathcal{O}(k(|V| + |E|))$ mệnh đề hoàn toàn độc lập với $\bar{d}$, \texttt{POP-S-B (incremental)} giảm \textbf{8.6$\times$--13.0$\times$} số mệnh đề, chứng minh tối ưu tới \textbf{30/33 đồ thị} trong 120\,s (đạt \textbf{33/33 Match UB}), chạy \textbf{nhanh hơn 31.8$\times$--84.1$\times$} so với \texttt{ASS-S-B} trên 21 bài chung, và vượt xa \texttt{OR-Tools CP-SAT} (25/33), \texttt{CPLEX CP} (21/33), \texttt{Gurobi ILP} (18/33) và \texttt{CPLEX MIP} (11/33).
+    \item \textbf{Mô hình thuần \texttt{POP-S-B} (4-CNF) vượt trội mô hình lai \texttt{POPH-S-B} (3-CNF):} \texttt{POP-S-B} dùng ít hơn một nửa số biến và ít hơn \textbf{2.21$\times$} số mệnh đề, chứng minh tối ưu nhiều bài hơn ở 120\,s (30/33 so với 27/33 ở chế độ Incremental) và duy trì tốc độ vượt trội trên cả Tầng~1 (\textbf{1.36$\times$--1.82$\times$} trên Common 27) lẫn Tầng~2 (\textbf{1.37\,h} so với 1.71\,h tổng ở 3600\,s) nhờ cơ chế hai literal canh gác của \texttt{CaDiCaL}.
+    \item \textbf{Sức mạnh nhất quán của chiến lược Incremental SAT:} Siết chặt ngưỡng màu bằng mệnh đề đơn ($\neg y_{v, k}$ trong \texttt{POP}/\texttt{POPH} và $\neg x_{v, c}$ trong \texttt{ASS-S-B}) cắt giảm từ \textbf{18.7$\times$--25.8$\times$} chi phí sinh CNF trong Python, tăng tốc tổng thời gian giải lên \textbf{1.47$\times$--1.96$\times$} trên các bài giải chung nhờ bảo toàn kho mệnh đề xung đột học được cùng điểm hoạt động VSIDS, và tiếp tục đạt mức tăng tốc trên \textbf{2.1$\times$} ở các đồ thị khó 100--110 đỉnh tại mốc 3600\,s.
+    \item \textbf{Khẳng định khả năng mở rộng ở mốc 3600\,s (32/33 tối ưu và $UB = 83$ trên \texttt{GEOM120b}):} Tại giới hạn 1 giờ chuẩn của~\cite{Faber2024SAT}, cả 4 biến thể mã hóa thứ tự đều chứng minh tối ưu \textbf{32/33} đồ thị và siết chặt đồ thị mở \texttt{GEOM120b} xuống nghiệm hợp lệ \textbf{$UB = 83$} (cải thiện 2 màu so với mốc $UB = 85$ và chạm đúng cận dưới văn liệu), trong khi \texttt{ASS-S-B Commander (incremental)} chỉ đạt 23/33 tối ưu sau 11.00\,h.
 \end{enumerate}
 
 \paragraph{Hạn chế và Hướng phát triển.}
-Dù \texttt{POP-S-B (incremental)} đạt khả năng mở rộng vượt trội, hai hạn chế chính vẫn tồn tại. Thứ nhất, trên 3 đồ thị dày khó nhất---\texttt{GEOM100a}, \texttt{GEOM110b} và \texttt{GEOM120b}---bộ giải đã tìm ra phép tô màu đạt hoặc cải thiện cận trên chuẩn ($UB = 66$, $77$ và $84$) nhưng chưa hoàn tất bước chứng minh tối ưu UNSAT trong giới hạn 120\,s. Thứ hai, chiến lược tìm kiếm tuyến tính giảm dần phải đi qua từng bước từ cận trên tham lam $H(G)$, phát sinh thêm truy vấn SAT khi $H(G)$ còn xa giá trị tối ưu $\chi_{\text{BCP}}(G)$. Hướng phát triển tiếp theo bao gồm kết hợp tìm kiếm nhị phân hoặc lũy thừa, xây dựng cận dưới ban đầu chặt hơn (ví dụ qua clique có trọng số), và bổ sung ràng buộc phá vỡ đối xứng hợp lệ (như đối xứng đảo màu $c(v) \mapsto k + 1 - c(v)$ trên một đỉnh bậc cao) để cắt tỉa không gian UNSAT.
+Mặc dù đã chứng minh tối ưu 32/33 đồ thị ở mốc 3600\,s, hai hạn chế chính vẫn tồn tại. Thứ nhất, trên đồ thị mở duy nhất \texttt{GEOM120b}, dù các bộ giải mã hóa thứ tự đã tìm được phép tô màu hợp lệ ở $UB = 83$ (chạm đúng cận dưới văn liệu), việc hoàn tất phép chứng minh UNSAT độc lập tại $k = 82$ mà không có cận dưới ngoài vẫn vượt quá giới hạn 3600\,s. Thứ hai, chiến lược tìm kiếm tuyến tính giảm dần phải đi qua từng bước từ cận trên tham lam $H(G)$, phát sinh thêm truy vấn SAT khi $H(G)$ còn xa giá trị tối ưu $\chi_{\text{BCP}}(G)$. Hướng phát triển tiếp theo bao gồm kết hợp tìm kiếm nhị phân hoặc lũy thừa, xây dựng cận dưới ban đầu chặt hơn (ví dụ qua clique có trọng số), và bổ sung ràng buộc phá vỡ đối xứng hợp lệ (như đối xứng đảo màu $c(v) \mapsto k + 1 - c(v)$ trên một đỉnh bậc cao) để cắt tỉa không gian UNSAT.
 
 \section*{Khai báo các Module Tham khảo, Thư viện Bên thứ ba và Giấy phép Phần mềm}
 Toàn bộ các bộ mã hóa SAT cốt lõi (\texttt{ASS-S-B} với 5 phương pháp mã hóa At-Most-One viết tường minh, \texttt{POP-S-B} và \texttt{POPH-S-B}), các bộ điều khiển tìm kiếm tuyến tính giảm dần (Multi-shot và Incremental SAT), các bộ dựng mô hình ILP/CP, kiểm tra nghiệm độc lập, kịch bản chạy thực nghiệm tự động và vẽ biểu đồ đều do nhóm trực tiếp xây dựng. Nhằm đảm bảo tính minh bạch học thuật và khả năng tái lập thực nghiệm, Bảng~\ref{tab:external_references} khai báo chi tiết toàn bộ các module có tham khảo nguồn ngoài, bộ dữ liệu chuẩn, thư viện mã nguồn mở và giấy phép phần mềm thương mại được sử dụng trong dự án.
@@ -493,7 +564,7 @@ Toàn bộ các bộ mã hóa SAT cốt lõi (\texttt{ASS-S-B} với 5 phương 
 \textbf{Ghi chú về Chứng chỉ Phần mềm Thương mại.} Toàn bộ các thực nghiệm sử dụng \texttt{Gurobi Optimizer} và \texttt{IBM ILOG CPLEX Optimization Studio} (bao gồm cả \texttt{CPLEX MIP} và \texttt{CPLEX CP Optimizer}) đều được nhóm thực thi hợp lệ thông qua \emph{Giấy phép Học thuật (Academic Licenses)} dành cho nghiên cứu và học tập tại trường đại học. Việc sử dụng chứng chỉ học thuật cho phép đánh giá đầy đủ toàn bộ các đồ thị \texttt{GEOM} kích thước lớn (lên tới $|V| = 120$, $|E| = 1{,}491$ và hơn $1.7 \times 10^6$ ràng buộc) mà không bị giới hạn kích thước mô hình như các phiên bản miễn phí (Community Edition).
 
 \section*{Phân công Nhiệm vụ và Đóng góp của các Thành viên}
-\textbf{Trần Đức Diễn:} Quản trị dự án, Lập kế hoạch và phân công, Phương pháp luận, Phần mềm (khung dự án dùng chung, \texttt{ASS-S-B} với 5 mã hóa AMO, kịch bản chạy benchmark), Kiểm định, Thực nghiệm (toàn bộ 726 lượt chạy 120\,s). \textbf{Đỗ Xuân Bằng:} Phương pháp luận, Phần mềm (\texttt{POP-S-B}, \texttt{POPH-S-B}, bộ giải Multi-shot và Incremental SAT), Tinh chỉnh biểu đồ, Thiết kế slide thuyết trình. \textbf{Tô Đức Anh:} Phương pháp luận, Phần mềm (các mô hình giải chính xác cơ sở ILP và CP trên Gurobi, CPLEX và OR-Tools), Trực quan hóa dữ liệu (\texttt{cnsplots}). Bảng~\ref{tab:task_allocation} tổng hợp chi tiết nhiệm vụ của từng thành viên.
+\textbf{Trần Đức Diễn:} Quản trị dự án, Lập kế hoạch và phân công, Phương pháp luận, Phần mềm (khung dự án dùng chung, \texttt{ASS-S-B} với 5 mã hóa AMO, kịch bản chạy benchmark), Kiểm định, Thực nghiệm (toàn bộ 726 lượt chạy 120\,s). \textbf{Đỗ Xuân Bằng:} Phương pháp luận, Phần mềm (\texttt{POP-S-B}, \texttt{POPH-S-B}, bộ giải Multi-shot và Incremental SAT, kịch bản thực nghiệm Tầng~2 3600\,s), Thực nghiệm (Tầng~2 3600\,s trên 5 cấu hình SAT, 165 lượt chạy), Tinh chỉnh biểu đồ, Thiết kế slide thuyết trình. \textbf{Tô Đức Anh:} Phương pháp luận, Phần mềm (các mô hình giải chính xác cơ sở ILP và CP trên Gurobi, CPLEX và OR-Tools), Trực quan hóa dữ liệu (\texttt{cnsplots}). Bảng~\ref{tab:task_allocation} tổng hợp chi tiết nhiệm vụ của từng thành viên.
 
 \begin{table}[pos=htbp]
 \centering
@@ -506,7 +577,7 @@ Toàn bộ các bộ mã hóa SAT cốt lõi (\texttt{ASS-S-B} với 5 phương 
 \midrule
 \textbf{Trần Đức Diễn} & Thành viên 1\newline (Trưởng nhóm) & Lập kế hoạch và điều phối nhóm; thiết kế khuôn mẫu mã nguồn và các module dùng chung (\texttt{src/common/}: đọc dữ liệu \texttt{GEOM}, cận trên tham lam DSatur $H(G)$, cận dưới $L(G)$, kiểm định nghiệm độc lập); cài đặt và tối ưu \texttt{ASS-S-B} cùng 5 mã hóa AMO tường minh (\texttt{src/sat\_pairwise/}); hoàn thiện kịch bản benchmark (\texttt{scripts/run\_benchmark.py}) và thực thi toàn bộ 726 lượt chạy (120\,s). \\
 \addlinespace
-\textbf{Đỗ Xuân Bằng} & Thành viên 2 & Cài đặt các phương pháp mã hóa SAT thứ tự từng phần \texttt{POP-S-B} và biến thể lai \texttt{POPH-S-B} (\texttt{src/sat\_order/}); xây dựng bộ điều khiển tìm kiếm tuyến tính giảm dần cho Multi-shot và Incremental SAT (siết mệnh đề đơn $\neg y_{v, k}$); tinh chỉnh biểu đồ và thiết kế toàn bộ bộ slide thuyết trình (25 trang). \\
+\textbf{Đỗ Xuân Bằng} & Thành viên 2 & Cài đặt các phương pháp mã hóa SAT thứ tự từng phần \texttt{POP-S-B} và biến thể lai \texttt{POPH-S-B} (\texttt{src/sat\_order/}); xây dựng bộ điều khiển tìm kiếm tuyến tính giảm dần cho Multi-shot và Incremental SAT (siết mệnh đề đơn $\neg y_{v, k}$); thực thi thực nghiệm mở rộng Tầng~2 3600\,s (165 lượt chạy) và trực quan hóa (\texttt{scripts/run\_stage2\_1800s.py}, \texttt{scripts/plot\_stage2\_3600s.py}); tinh chỉnh biểu đồ và thiết kế toàn bộ bộ slide thuyết trình (26 trang). \\
 \addlinespace
 \textbf{Tô Đức Anh} & Thành viên 3 & Cài đặt các mô hình giải chính xác cơ sở (\texttt{src/exact\_baselines/}): 6 cấu hình ILP (\texttt{ASS-I-B}, \texttt{POP-I-B}, \texttt{POPH-I-B} trên Gurobi và IBM CPLEX MIP) cùng 2 mô hình CP (OR-Tools CP-SAT và IBM CPLEX CP Optimizer); xây dựng kịch bản vẽ biểu đồ chuẩn công bố bằng \texttt{cnsplots} (\texttt{scripts/plot\_cnsplots.py}, \texttt{results/figures/}). \\
 \bottomrule
